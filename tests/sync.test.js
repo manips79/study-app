@@ -113,11 +113,16 @@ const res = () => JSON.parse(gh.files['results/learner-1.json']).subjects.maths;
   const good = gh.files['cards/demo.json']; gh.files['cards/demo.json'] = '{"cards": [half a fi'; await a.evaluate(() => window.__study.syncNow());
   ok(await a.evaluate(() => window.__study.cardsFor('learner-1', 'maths').length === 32 && !!window.__study.M().err), 'a damaged card file is refused and the old cards stay'); gh.files['cards/demo.json'] = good;
 
+  // ---- a new label for the same person
+  await act(a, 'subjects'); await act(a, 'who');
+  gh.files['cards/packs.json'] = FEED.replace('"Learner 1"', '"New label"'); await a.evaluate(() => window.__study.syncNow());
+  ok(await has(a, 'New label') && await a.evaluate(() => { const S = window.__study.S(); return S.users.length === 1 && S.users[0].id === 'learner-1' && S.prog['learner-1'].maths.log.length === 31; }), 'a changed label shows after a sync, progress stays');
+
   // ---- merging gives the same answer in either order
   ok(await a.evaluate(() => { const m = window.__study.mergeProg, x = { maths: { cards: { k: { s: 'R', ivl: 3, t: 5 } }, log: [[1, 'k', 1, 9, 'c']], days: { d: 2 }, speed: { s: { best: { score: 9, ms: 50 }, hist: [['d', 9, 50]] } } } }, y = { maths: { cards: { k: { s: 'L', ivl: 0, t: 9 } }, log: [[2, 'k', 0, 9, 'r']], days: { d: 1 }, speed: { s: { best: { score: 9, ms: 40 }, hist: [['d', 9, 40]] } } } };
     const p = m(x, y), q = m(y, x); return JSON.stringify(p.maths.log) === JSON.stringify(q.maths.log) && p.maths.cards.k.s === 'L' && q.maths.cards.k.s === 'L' && p.maths.speed.s.best.ms === 40 && q.maths.speed.s.hist.length === 2 && p.maths.days.d === 2; }), 'merging is the same in either order');
 
-  gh.key = 'replaced'; await a.evaluate(() => window.__study.syncNow()); await act(a, 'subjects'); await act(a, 'who'); await syncTab(a);
+  gh.key = 'replaced'; await a.evaluate(() => window.__study.syncNow()); await syncTab(a);
   ok(await has(a, 'Not synced') && await has(a, 'did not accept the key'), 'expired key: explained on the Parent page');
   await act(a, 'syncoff'); await act(a, 'syncoff');
   ok(await has(a, 'Turn on sync') && await a.evaluate(() => !localStorage.getItem('studyapp.sync').includes('good-key') && window.__study.S().prog['learner-1'].maths.log.length === 31), 'turning sync off removes the key and keeps the results');

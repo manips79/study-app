@@ -132,7 +132,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 <script>
 (function(){
 'use strict';
-var KEY='studyapp.v1', VERSION='1.3 (1 Jan 2027)';
+var KEY='studyapp.v1', VERSION='1.3.1 (1 Jan 2027)';
 var app=document.getElementById('app');
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function pad2(n){return String(n).padStart(2,'0')}
@@ -190,7 +190,9 @@ function applyFeed(){
   var ch=false;if(!S.feedSeen){S.feedSeen={};ch=true}
   if(neutralIds())ch=true;
   if(FEED)Object.keys(FEED.people).forEach(function(pid){
-    var fp=FEED.people[pid],subs=fp.subjects||{},seen=S.feedSeen[pid]||(S.feedSeen[pid]=[]);
+    var fp=FEED.people[pid],subs=fp.subjects||{},seen=S.feedSeen[pid]||(S.feedSeen[pid]=[]),have=user(pid);
+    /* the label comes from the feed, so a new one shows without touching the id or the progress under it */
+    if(have&&fp.name&&have.name!==fp.name){have.name=fp.name;ch=true}
     Object.keys(subs).forEach(function(sid){
       if(!(subs[sid].packs||[]).length||seen.indexOf(sid)>=0)return;
       seen.push(sid);ch=true;var u=user(pid);
