@@ -15,7 +15,9 @@ const files = {
   'snd.json': { title: 'Sounds', subject: 'french', cards: [], pairs: [{ id: 'p1', a: 'rue', b: 'roue' }] },
   'pic.json': { cards: [], media: { 'x.gif': px }, credits: [{ title: 'A school', creator: 'Someone', license: 'by', source: 'https://example.com/' }] },
 };
-files['packs.json'] = { v: 1, unlinked_people_use: 'p', names: {}, people: { p: { name: 'Tester', subjects: { maths: { packs: ['maths.json'], speed: true }, english: { packs: ['eng.json', 'own.json'] }, french: { packs: ['fre.json', 'snd.json', 'pic.json'] } } } } };
+files['order.json'] = { cards: [], first: ['c3', 'c2'] };
+files['aud.json'] = { cards: [], audio: { 'une école': 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=' } };
+files['packs.json'] = { v: 1, unlinked_people_use: 'p', names: {}, people: { p: { name: 'Tester', subjects: { maths: { packs: ['maths.json', 'order.json'], speed: true }, english: { packs: ['eng.json', 'own.json'] }, french: { packs: ['fre.json', 'snd.json', 'pic.json', 'aud.json'] } } } } };
 const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', woff2: 'font/woff2', json: 'application/json', webmanifest: 'application/manifest+json' };
 (async () => {
   const server = http.createServer((q, r) => {
@@ -25,7 +27,7 @@ const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', woff
   }).listen(0);
   const browser = await chromium.launch(), errors = [];
   const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, deviceScaleFactor: SHOTS ? 2 : 1 });
-  await ctx.addInitScript(() => { window.__said = []; const s = window.speechSynthesis; s.speak = u => { window.__said.push(u.lang + ':' + u.text); }; s.getVoices = () => window.__voices || []; });
+  await ctx.addInitScript(() => { window.__played = []; HTMLMediaElement.prototype.play = function () { window.__played.push(this.src.slice(0, 15)); return Promise[window.__noPlay ? 'reject' : 'resolve'](new DOMException('x', 'NotSupportedError')); }; window.__said = []; const s = window.speechSynthesis; s.speak = u => { window.__said.push(u.lang + ':' + u.text); }; s.getVoices = () => window.__voices || []; });
   const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load/.test(m.text())) errors.push(m.text()); });
   await p.goto(`http://localhost:${server.address().port}/`); await p.waitForFunction(() => window.__study);
   const text = () => p.evaluate(() => document.getElementById('app').innerText), act = (a, x = '') => p.click(`[data-act="${a}"]${x}`);
@@ -43,6 +45,7 @@ const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', woff
     console.log('errors', errors); await browser.close(); return server.close();
   }
   await act('user'); await open('maths'); await act('start', '[data-mode="check"]');
+  ok(await p.evaluate(() => window.__study.ses().queue.map(q => q.c.id).join() === 'c3,c2,c1'), 'maths: cards marked first come first, then the rest');
   const a = (await cur()).a; await p.click(`[data-key="${a}"]`); await p.click('[data-key="enter"]'); ok((await cur()).ok, 'maths: keypad still works'); await act('next');
 
   await open('english'); ok((await text()).includes('My words') && (await text()).includes('of 12 cards'), 'English: two lists, 6 released words, unknown card kinds skipped');
@@ -62,7 +65,8 @@ const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', woff
   r = await type('une ecole'); ok(!r.done && (await text()).includes('Check the accents'), 'missing accent: one more go');
   ok(await p.evaluate(() => document.getElementById('ans').value === 'une ecole'), 'what was typed is kept');
   await p.evaluate(() => document.getElementById('ans').setSelectionRange(4, 5)); await p.click('[data-ins="é"]'); await act('typed');
-  ok((await cur()).ok && await p.evaluate(() => window.__said.includes('fr-FR:une école')), 'accent button corrects it, and the word is read aloud');
+  ok((await cur()).ok && await p.evaluate(() => window.__played.join() === 'data:audio/wav;' && !window.__said.length), 'accent button corrects it, and the recording plays');
+  await p.evaluate(() => { window.__noPlay = true; }); await act('say'); await p.waitForTimeout(50); ok(await p.evaluate(() => window.__said.includes('fr-FR:une école')), 'if the recording will not play, the device reads it');
   await only('f1.word'); await type('une ecole'); r = await type('une ecole'); ok(r.done && !r.ok, 'the same slip twice is wrong');
   await only('f1.word'); ok((await type('l’école')).ok, 'either article is right, with a curly apostrophe');
   await only('f1.word'); r = await type('école'); ok(!r.done, 'missing article: one more go');

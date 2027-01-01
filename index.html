@@ -6,7 +6,7 @@
 <title>Study app</title>
 <meta name="claude:search" content="A practice app for school subjects. A learner picks a profile and a subject, learns new cards once, then keys in each answer on a number keypad, types it or picks from four choices and is told at once whether it was right. Cards come back at growing intervals, with timed mental-maths speed rounds and a parent page behind a PIN. A spaced repetition flashcard trainer, similar in purpose to Anki.">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -141,7 +141,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 <script>
 (function(){
 'use strict';
-var KEY='studyapp.v1', VERSION='1.4.1 (1 Jan 2027)';
+var KEY='studyapp.v1', VERSION='1.5 (1 Jan 2027)';
 var app=document.getElementById('app');
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function pad2(n){return String(n).padStart(2,'0')}
@@ -172,14 +172,15 @@ function feedSub(uid,sid){if(!FEED)return null;var p=FEED.people[uid]||FEED.peop
 function packsFor(uid,sid){var f=feedSub(uid,sid);if(f)return f.packs||[];var c=CATALOGUE[sid];return c?c.packs:[]}
 function speedOn(uid,sid){var f=feedSub(uid,sid);if(f)return !!f.speed;return !!(CATALOGUE[sid]&&CATALOGUE[sid].speed)}
 function cardsFor(uid,sid,pk){var out=[],say={};packsFor(uid,sid).forEach(function(f){if(PACKS[f]&&(!pk||pk===f))out=out.concat(PACKS[f].all)});
-  return out.filter(function(c){return c.way!=='hear'||(c.lang in say?say[c.lang]:say[c.lang]=canSay(c.lang))})} /* a device with no voice skips the listening cards */
+  return out.filter(function(c){return c.way!=='hear'||sound(c.say)||(c.lang in say?say[c.lang]:say[c.lang]=canSay(c.lang))})} /* with no recording and no voice, a listening card is skipped */
 function allSubjects(){var ids=Object.keys(CATALOGUE);if(FEED&&FEED.names)Object.keys(FEED.names).forEach(function(k){if(ids.indexOf(k)<0)ids.push(k)});return ids.concat(Object.keys(S.custom))}
 function feedNote(u){if(!FEED)return 'Cards: the standard packs.';var fp=FEED.people[u.id];if(fp)return 'Cards: their own set.';var d=FEED.people[FEED.unlinked_people_use];return d?'No set of their own: uses '+esc(d.name)+'’s cards.':'No set of their own: no cards.'}
 
 /* ---------- word lists ----------
    A pack can hold words as well as cards. Each word is stored once and becomes one card per way of
    asking it, so a list needs only its words, and a subject can have any number of lists.
-     pack  {id, title, subject, lang, ways, cards:[], words:[...], pairs:[...], media:{file:data URI}, credits:[...]}
+     pack  {id, title, subject, lang, ways, cards:[], words:[...], pairs:[...], media:{file:data URI}, credits:[...],
+            audio:{word:data URI} (a recording, used before the device's voice), first:[card ids Check-in asks first, in order]}
      word  {id, w, m, and if known: alts (other right spellings), malts (other right meanings),
             cls (noun...), pron, syn, ex (a sentence), gap (a sentence with ____ where the word goes) and
             form (the exact form that fits the gap), note (shown when learning), top (topic),
@@ -228,9 +229,14 @@ var WOMEN=/audrey|aur[eé]lie|marie|am[eé]lie|virginie|c[eé]line|hortense|juli
 function bestVoice(vs,lang){var score=function(x){return (WOMEN.test(x.name)?10:WOMEN2.test(x.name)?4:0)+(x.lang.replace('_','-')===lang?2:0)+(/enhanced|premium/i.test(x.name)?1:0)};
   return vs.slice().sort(function(a,b){return score(b)-score(a)})[0]}
 function canSay(l){if(!window.speechSynthesis)return false;try{return !speechSynthesis.getVoices().length||voices(l).length>0}catch(e){return false}}
-function say(t,l){if(!canSay(l))return;try{var u=new SpeechSynthesisUtterance(t),vs=voices(l);u.lang=VOICE[l]||l;u.rate=.85;
+/* a recording plays first; the device's voice covers words without one. One player is reused, as iPads want. */
+var player=null;
+function sound(t){for(var k in PACKS)if(PACKS[k].audio&&PACKS[k].audio[t])return PACKS[k].audio[t];return ''}
+function say(t,l){var a=sound(t);if(!a){speak(t,l);return}
+  try{if(window.speechSynthesis)speechSynthesis.cancel();if(!player)player=new Audio();player.src=a;var p=player.play();if(p&&p.catch)p.catch(function(e){if(e&&e.name!=='AbortError')speak(t,l)})}catch(e){speak(t,l)}}
+function speak(t,l){if(player)player.pause();if(!canSay(l))return;try{var u=new SpeechSynthesisUtterance(t),vs=voices(l);u.lang=VOICE[l]||l;u.rate=.85;
   var v=bestVoice(vs,u.lang);if(v){u.voice=v;u.lang=v.lang.replace('_','-')}speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
-function sayBtn(c){return c.say&&canSay(c.lang)?'<p class="center" style="margin-top:12px"><button class="btn ghost sm" data-act="say">🔊 Listen</button></p>':''}
+function sayBtn(c){return c.say&&(sound(c.say)||canSay(c.lang))?'<p class="center" style="margin-top:12px"><button class="btn ghost sm" data-act="say">🔊 Listen</button></p>':''}
 
 /* ---------- storage ---------- */
 var memoryOnly=false;
@@ -389,13 +395,16 @@ function viewSubject(){
 function startSession(mode){
   var u=V.u,sid=V.sid,st=P(u,sid).cards,t=today(),all=cardsFor(u,sid,picked(u,sid)),list=[];
   if(mode==='review'){list=all.filter(function(c){var x=st[c.id];return x&&x.s==='R'&&x.due<=t});list.sort(function(a,b){return st[a.id].due<st[b.id].due?-1:1});list=shuffle(oncePerWord(list).slice(0,S.settings.reviewCap))}
-  else if(mode==='check'){list=interleave(all.filter(function(c){return !st[c.id]&&!c.teach&&!waiting(c)}));list=oncePerWord(list).slice(0,S.settings.checkSize)}
+  else if(mode==='check'){list=interleave(all.filter(function(c){return !st[c.id]&&!c.teach&&!waiting(c)}));list=oncePerWord(firstFirst(u,sid,list)).slice(0,S.settings.checkSize)}
   else{list=oncePerWord(all.filter(function(c){var x=st[c.id];return (x&&x.s==='L')||(!x&&!waiting(c)&&(c.teach||!S.settings.seenBefore))})).slice(0,S.settings.learnSize)}
   if(!list.length)return;
   ses={mode:mode,u:u,sid:sid,queue:list.map(function(c){return {c:c,first:true,asks:0}}),i:0,right:0,total:list.length,misses:[],t0:Date.now(),
        phase:mode==='learn'?'intro':'quiz',introI:0,ans:null,buf:'',opts:null,qt:0};
   if(ses.phase==='quiz')prepare();
   go('session',{u:u,sid:sid});hear()}
+/* cards named in a pack's `first` list come before the rest, in that order */
+function firstFirst(u,sid,list){var at={},n=0;packsFor(u,sid).forEach(function(f){((PACKS[f]&&PACKS[f].first)||[]).forEach(function(id){if(!(id in at))at[id]=n++})});
+  return n?list.filter(function(c){return c.id in at}).sort(function(a,b){return at[a.id]-at[b.id]}).concat(list.filter(function(c){return !(c.id in at)})):list}
 function interleave(list){var groups={},order=[],out=[],more=true;list.forEach(function(c){var k=c.top||'x';if(!groups[k]){groups[k]=[];order.push(k)}groups[k].push(c)});
   while(more){more=false;order.forEach(function(k){if(groups[k].length){out.push(groups[k].shift());more=true}})}return out}
 function prepare(){var it=ses.queue[ses.i];ses.ans=null;ses.buf='';ses.qt=Date.now();ses.opts=null;
@@ -520,9 +529,9 @@ function parentPeople(){
 function parentSettings(){
   var s=S.settings;function sel(id,val,opts){return '<select id="'+id+'" data-set="'+id+'">'+opts.map(function(o){return '<option value="'+o+'"'+(o===val?' selected':'')+'>'+o+'</option>'}).join('')+'</select>'}
   return '<div class="card stack"><div><label for="learnSize">New cards in one Learn set</label>'+sel('learnSize',s.learnSize,[3,5,8,10])+'</div><div><label for="reviewCap">Most cards in one Review</label>'+sel('reviewCap',s.reviewCap,[15,20,30,40,60])+'</div><div><label for="checkSize">Cards in one Check-in</label>'+sel('checkSize',s.checkSize,[10,20,30])+'</div><div class="row"><button class="btn sm'+(s.seenBefore?'':' ghost')+'" data-act="seen" aria-pressed="'+s.seenBefore+'">'+(s.seenBefore?'Check-in is on':'Check-in is off')+'</button><span class="sub grow">On: cards not yet seen here are asked cold first, and only the ones missed go to Learn. Right for cards already met in Anki. Off: every unseen card is taught first.</span></div></div><div class="card stack"><h3>Change the PIN</h3><div><label for="pin1">New PIN</label><input id="pin1" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div><button class="btn sm" data-act="setpin">Save PIN</button><p class="sub" id="pinmsg"></p></div>'+credits()+'<p class="sub">Version '+VERSION+'</p>'}
-var LICENCE={'by':['CC BY 2.0','https://creativecommons.org/licenses/by/2.0/'],'by-sa':['CC BY-SA 2.0','https://creativecommons.org/licenses/by-sa/2.0/'],'cc0':['CC0','https://creativecommons.org/publicdomain/zero/1.0/']};
+var LICENCE={'by':['CC BY 2.0','https://creativecommons.org/licenses/by/2.0/'],'by-sa':['CC BY-SA 2.0','https://creativecommons.org/licenses/by-sa/2.0/'],'apache-2.0':['Apache 2.0','https://www.apache.org/licenses/LICENSE-2.0'],'cc0':['CC0','https://creativecommons.org/publicdomain/zero/1.0/']};
 function credits(){var all=[];Object.keys(PACKS).forEach(function(f){all=all.concat(PACKS[f].credits||[])});if(!all.length)return '';
-  return '<h3>Picture credits</h3><p class="sub">Photographs, made smaller. Every other picture was drawn for these cards.</p><div class="list">'+all.map(function(x){var l=LICENCE[x.license]||[x.license,''];
+  return '<h3>Picture credits</h3><p class="sub">Made smaller to fit. Every other picture was drawn for these cards.</p><div class="list">'+all.map(function(x){var l=LICENCE[x.license]||[x.license,''];
     return '<div><div class="grow"><a href="'+esc(x.source)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a>'+(x.creator?'<br><span class="sub">'+esc(x.creator)+'</span>':'')+'</div>'+(l[1]?'<a href="'+l[1]+'" target="_blank" rel="noopener">'+esc(l[0])+'</a>':esc(l[0]))+'</div>'}).join('')+'</div>'}
 function parentBackup(){
   return '<div class="card stack"><h3>Copy a backup</h3><p class="sub">Everything on this device: people, settings and results. Copy it and keep it somewhere safe, or paste it into another device below.</p><textarea id="bk" readonly>'+esc(JSON.stringify(S))+'</textarea><button class="btn sm" data-act="copybk">Copy</button><p class="sub" id="bkmsg"></p></div><div class="card stack"><h3>Restore from a backup</h3><p class="sub">This replaces everything on this device with the backup you paste.</p><textarea id="rs" placeholder="Paste a backup here"></textarea><button class="btn sm danger" data-act="restore">'+(parent.armed==='restore'?'Tap again to replace everything':'Restore')+'</button><p class="sub" id="rsmsg"></p></div>'}
