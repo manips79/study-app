@@ -12,6 +12,9 @@ This repository is public and holds only the app. Cards, people and results live
 | `fonts/` | Fredoka and Lexend, under the SIL Open Font License |
 | `tests/words.test.js` | Typed answers, French and word lists with made-up words: `node tests/words.test.js` |
 | `tests/sync.test.js` | Sync and offline test with made-up cards: `node tests/sync.test.js` |
+| `tests/magpie.test.js` | Collecting words by photograph, with made-up words: `node tests/magpie.test.js` |
+
+Magpie lets a person photograph a page, circle a word and get a card for it. The photograph stays on the device and is never saved: only a crop round each circle is sent, to the private store. Magpie appears for a person once `magpie/<person>/words.json` exists there.
 
 GitHub Pages serves the `main` branch, so a merge there is a release. Devices pick it up the next time the app is opened with a connection.
 
@@ -22,6 +25,7 @@ cards/packs.json        who has which card packs
 cards/<pack>.json       the packs it names
 results/<person>.json   progress, written by the app and merged between devices
 devices/<device>.json   written once, when a key is tested
+magpie/<person>/        a person's own words: what they collected, crops waiting to be read, and the cards made from them
 ```
 
 A pack holds ready-made `cards`, or `words` that the app turns into cards: one entry per word, asked in two ways. The fields are listed above `expand()` in `index.html`. A subject can name several packs, and each shows as its own list.

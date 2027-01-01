@@ -97,6 +97,11 @@ p{margin:0}
 .fb.ok{background:var(--good-bg);border:2px solid var(--good)}
 .fb.no{background:var(--bad-bg);border:2px solid var(--bad)}
 .fb h3{font-size:22px;margin-bottom:6px}
+canvas.page{display:block;margin:0 auto;max-width:100%;border:1px solid var(--line);border-radius:12px;touch-action:none;cursor:crosshair}
+label.btn{display:flex;align-items:center;justify-content:center;margin:0;color:var(--accent-ink);font-size:inherit}label.btn.ghost{color:inherit}
+label.btn input{position:absolute;opacity:0;width:1px;height:1px}label.btn:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.crop{display:block;width:100%;max-height:190px;object-fit:contain;border-radius:10px;background:var(--key);margin-bottom:10px}
+.found{border-left:4px solid var(--accent);padding-left:12px}
 .fb.ok h3{color:var(--good)}.fb.no h3{color:var(--bad)}
 .fb .ans{font-size:22px;margin:4px 0;overflow-wrap:anywhere}
 .btn{border:2px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:16px;min-height:58px;padding:0 22px;font-family:var(--display);font-size:21px;width:100%}
@@ -141,7 +146,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 <script>
 (function(){
 'use strict';
-var KEY='studyapp.v1', VERSION='1.5 (1 Jan 2027)';
+var KEY='studyapp.v1', VERSION='1.6 (1 Jan 2027)';
 var app=document.getElementById('app');
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function pad2(n){return String(n).padStart(2,'0')}
@@ -160,7 +165,8 @@ var CATALOGUE={
   maths:{name:'Maths',packs:['maths-facts.json'],speed:true},
   english:{name:'English vocabulary',packs:[],soon:true},
   french:{name:'French',packs:[],soon:true},
-  music:{name:'Music theory',packs:[],soon:true}
+  music:{name:'Music theory',packs:[],soon:true},
+  magpie:{name:'Magpie',packs:[],soon:true}
 };
 /* FEED is packs.json, written by tools/refresh_packs.py from sources.json. It says which person
    gets which card packs, so each person's cards come from their own linked folder. Without
@@ -168,7 +174,7 @@ var CATALOGUE={
 var PACKS={}, packError='', FEED=null;
 function subjName(sid){return CATALOGUE[sid]?CATALOGUE[sid].name:(FEED&&FEED.names&&FEED.names[sid]?FEED.names[sid]:(S.custom[sid]?S.custom[sid].name:sid))}
 function feedPerson(uid){return FEED&&FEED.people[uid]?FEED.people[uid]:null}
-function feedSub(uid,sid){if(!FEED)return null;var p=FEED.people[uid]||FEED.people[FEED.unlinked_people_use]||{};return (p.subjects||{})[sid]||{}}
+function feedSub(uid,sid){if(sid==='magpie')return PACKS[magFile(uid)]?{packs:[magFile(uid)]}:{};if(!FEED)return null;var p=FEED.people[uid]||FEED.people[FEED.unlinked_people_use]||{};return (p.subjects||{})[sid]||{}}
 function packsFor(uid,sid){var f=feedSub(uid,sid);if(f)return f.packs||[];var c=CATALOGUE[sid];return c?c.packs:[]}
 function speedOn(uid,sid){var f=feedSub(uid,sid);if(f)return !!f.speed;return !!(CATALOGUE[sid]&&CATALOGUE[sid].speed)}
 function cardsFor(uid,sid,pk){var out=[],say={};packsFor(uid,sid).forEach(function(f){if(PACKS[f]&&(!pk||pk===f))out=out.concat(PACKS[f].all)});
@@ -190,19 +196,20 @@ function feedNote(u){if(!FEED)return 'Cards: the standard packs.';var fp=FEED.pe
          word = see the meaning (and picture), type the word. */
 var WAYS={english:['pick','word'],french:['mean','word']}, LANG={french:'fr'}, KINDS=['num','frac','yn','choice','text'];
 var ACCENTS=['é','è','ê','ë','à','â','ç','î','ï','ô','û','ù','œ'];
-function setPack(f,j){j.all=j.cards.concat(expand(j)).filter(function(c){return KINDS.indexOf(c.kind)>=0});PACKS[f]=j}
+function setPack(f,j){j.all=(j.cards||[]).concat(expand(j.subject==='magpie'?magWords(j):j)).filter(function(c){return KINDS.indexOf(c.kind)>=0});PACKS[f]=j}
 function expand(j){
   var ws=j.words||[],lang=j.lang||LANG[j.subject]||'en',ways=j.ways||WAYS[j.subject]||['pick','word'],same={};
   ws.forEach(function(w){var k=tidy(w.m);(same[k]||(same[k]=[])).push(w.w)});
   var heard=[].concat.apply([],(j.pairs||[]).map(function(p){return ['a','b'].map(function(k){var it=p[k],other=p[k==='a'?'b':'a'];
     return {id:p.id+'.'+k,wid:p.id,way:'hear',lang:lang,top:p.top||'Sounds',fam:p.top||'Sounds',say:it,syn:[],q:'Which word do you hear?',show:esc(it),ex:'The other one is “'+esc(other)+'”.',kind:'choice',a:esc(it),pool:[esc(other)]}})}));
   return [].concat.apply([],ws.map(function(w){return ways.map(function(way){
-    var ask=way==='word',ex=[w.cls||w.pron?[w.cls?'<i>'+esc(w.cls)+'</i>':'',esc(w.pron||'')].filter(Boolean).join(' · '):'',w.syn?'Similar: '+esc([].concat(w.syn).join(', ')):'',w.ex?esc(w.ex):''].filter(Boolean).join('<br>');
+    var ask=way==='word',ex=[w.cls||w.pron?[w.cls?'<i>'+esc(w.cls)+'</i>':'',esc(w.pron||'')].filter(Boolean).join(' · '):'',w.syn?'Similar: '+esc([].concat(w.syn).join(', ')):'',w.ex?esc(w.ex):'',w.ex2?esc(w.ex2):''].filter(Boolean).join('<br>');
     var c={id:w.id+'.'+way,wid:w.id,way:way,lang:lang,top:w.top||j.title||'Words',fam:w.top||j.title||'Words',cls:w.cls||'',syn:[].concat(w.syn||[]),img:w.img||'',say:w.w,from:w.from||'',
       q:esc(ask?w.m:w.w),show:esc(ask?w.w:w.m),ex:ex,kind:way==='pick'?'choice':'text',a:ask?w.w:way==='pick'?esc(w.m):w.m};
     if(w.note)c.more=esc(w.note);
     if(ask&&w.gap)c.gap=esc(w.gap);
-    if(w.teach)c.teach=true;
+    if(w.g)c.guess=w.g;
+    if(w.teach||j.subject==='magpie')c.teach=true;
     if(ask){c.accept=[w.w].concat(w.alts||[],w.form||[],same[tidy(w.m)]);c.type=lang;if(lang==='en')c.hint='Starts with '+w.w.charAt(0)+' · '+w.w.replace(/[^A-Za-zÀ-ÿ]/g,'').length+' letters'}
     else if(way==='mean'){c.accept=[w.m].concat(w.malts||[]);c.type='en'}
     return c})})).concat(heard)}
@@ -211,7 +218,8 @@ function pic(f){for(var k in PACKS)if(PACKS[k].media&&PACKS[k].media[f])return P
 function wrongFor(c){
   if(c.pool)return shuffle(c.pool).slice(0,3);
   var seen={},len=plain(c.a).length;seen[c.a]=1;
-  var o=cardsFor(ses.u,ses.sid).filter(function(x){if(x.way!=='pick'||seen[x.a]||c.syn.indexOf(x.say)>=0||x.syn.indexOf(c.say)>=0)return false;seen[x.a]=1;return true});
+  var near=cardsFor(ses.u,ses.sid);if(ses.sid==='magpie')near=near.concat(cardsFor(ses.u,'english')); /* her own list starts small */
+  var o=near.filter(function(x){if(x.way!=='pick'||seen[x.a]||c.syn.indexOf(x.say)>=0||x.syn.indexOf(c.say)>=0)return false;seen[x.a]=1;return true});
   o=o.map(function(x){return [(x.cls===c.cls?0:1000)+Math.abs(plain(x.a).length-len),x.a]}).sort(function(a,b){return a[0]-b[0]});
   return shuffle(o.slice(0,12)).slice(0,3).map(function(x){return x[1]})}
 /* lists the person can choose between, when a subject has more than one */
@@ -270,6 +278,7 @@ function applyFeed(){
       seen.push(sid);ch=true;var u=user(pid);
       if(!u){u={id:pid,name:fp.name||pid,subjects:[]};S.users.push(u)}
       if(u.subjects.indexOf(sid)<0)u.subjects.push(sid)})});
+  S.users.forEach(function(u){var seen=S.feedSeen[u.id]||(S.feedSeen[u.id]=[]);if(PACKS[magFile(u.id)]&&seen.indexOf('magpie')<0){seen.push('magpie');if(u.subjects.indexOf('magpie')<0)u.subjects.push('magpie');ch=true}});
   if(ch)save()}
 
 /* ---------- scheduling ---------- */
@@ -370,11 +379,12 @@ function viewWho(){
 function viewSubjects(){
   var u=user(V.u);if(!u)return viewWho();
   var h=top(u.name,'who')+'<div class="stack"><p class="sub">Pick a subject.</p><div class="tiles">';
-  u.subjects.forEach(function(s){var c=counts(u.id,s),has=c.total>0||speedOn(u.id,s);
-    h+='<button class="tile'+(has?'':' soon')+'" data-act="subject" data-id="'+esc(s)+'"><b>'+esc(subjName(s))+'</b><small>'+(has?(c.due+' to review · '+c.known+' of '+c.total+' known'):'No cards yet')+'</small></button>'});
+  u.subjects.forEach(function(s){var c=counts(u.id,s),has=c.total>0||speedOn(u.id,s)||(s==='magpie'&&!!PACKS[magFile(u.id)]);
+    h+='<button class="tile'+(has?'':' soon')+'" data-act="subject" data-id="'+esc(s)+'"><b>'+esc(subjName(s))+'</b><small>'+(has?(s==='magpie'&&!c.total?'Collect words from your books':c.due+' to review · '+c.known+' of '+c.total+' known'):'No cards yet')+'</small></button>'});
   h+='</div></div>';return h}
 
 function viewSubject(){
+  if(V.sid==='magpie')return viewMagpie();
   var u=user(V.u),sid=V.sid,ls=lists(V.u,sid),pk=picked(V.u,sid),c=counts(V.u,sid,pk),p=P(V.u,sid),spd=speedOn(V.u,sid);
   var h=top(subjName(sid),'subjects',u.name)+'<div class="stack">'+warn();
   if(!c.total&&!spd){h+='<div class="card"><h2>No cards yet</h2><p class="sub" style="margin-top:8px">'+(feedPerson(V.u)?'Cards for this subject have not been built yet.':'Cards for this subject have not been added. They are on the plan.')+'</p></div></div>';return h}
@@ -442,7 +452,7 @@ function viewSession(){
   var title={review:'Review',learn:'Learn',check:'Check-in'}[ses.mode],h,c;
   if(ses.phase==='intro'){
     c=ses.queue[ses.introI].c;
-    h=top(title,'quit',(ses.introI+1)+' of '+ses.queue.length)+'<div class="stack"><p class="sub">Read each one. You will be asked them all in a moment.</p><div class="card"><p class="tag">'+esc(famLabel(c))+'</p>'+picHTML(c)+'<div class="q'+(plain(c.q).length>70?' long':'')+'">'+c.q+'</div>'+sayBtn(c)+'<div class="fb ok" style="background:transparent"><h3>Answer</h3><div class="ans">'+c.show+'</div>'+(c.ex?'<div class="small">'+c.ex+'</div>':'')+(c.more?'<div class="small">'+c.more+'</div>':'')+'</div></div><button class="btn" data-act="next">Got it</button></div>';
+    h=top(title,'quit',(ses.introI+1)+' of '+ses.queue.length)+'<div class="stack"><p class="sub">Read each one. You will be asked them all in a moment.</p><div class="card"><p class="tag">'+esc(famLabel(c))+'</p>'+picHTML(c)+'<div class="q'+(plain(c.q).length>70?' long':'')+'">'+c.q+'</div>'+sayBtn(c)+'<div class="fb ok" style="background:transparent"><h3>Answer</h3><div class="ans">'+c.show+'</div>'+(c.guess?'<div class="small">You guessed: '+esc(c.guess)+'</div>':'')+(c.ex?'<div class="small">'+c.ex+'</div>':'')+found(c)+(c.more?'<div class="small">'+c.more+'</div>':'')+'</div></div><button class="btn" data-act="next">Got it</button></div>';
     return h}
   var it=ses.queue[ses.i];c=it.c;var pct=Math.round(100*ses.i/ses.queue.length);
   h='<div class="top"><button class="back" data-act="quit" aria-label="Stop">×</button><div class="bar"><i style="width:'+pct+'%"></i></div><span class="chip">'+(ses.i+1)+' of '+ses.queue.length+'</span></div><div class="stack"><div class="card"><p class="tag">'+esc(famLabel(c))+(it.first?'':' · try again')+'</p>'+picHTML(c)+'<div class="q'+(plain(c.q).length>70?' long':'')+'">'+c.q+'</div>'+(c.gap&&!ses.ans?'<p class="center" style="margin-top:12px">'+c.gap+'</p>':'')+(c.hint&&!ses.ans?'<p class="hint">'+esc(c.hint)+'</p>':'')+(c.way&&(c.way!=='word'||ses.ans)?sayBtn(c):'');
@@ -452,7 +462,7 @@ function viewSession(){
   else{h+='<div class="opts">'+ses.opts.map(function(o,i){var cls='opt';if(ses.ans){if(o===c.a)cls+=' right';else if(i===ses.ans.given)cls+=' wrong'}return '<button class="'+cls+'" data-opt="'+i+'"'+(ses.ans?' disabled':'')+'>'+o+'</button>'}).join('')+'</div>'}
   h+='</div>';
   if(ses.ans){var a=ses.ans;
-    h+='<div class="fb '+(a.ok?'ok':'no')+'" role="status"><h3>'+(a.ok?'Correct':'Not quite')+(a.ok?' · '+secs(a.ms):'')+'</h3>'+(a.ok?'':'<div>The answer is</div><div class="ans">'+c.show+'</div>')+(a.note?'<div>'+esc(a.note)+'</div>':'')+(c.ex?'<div class="small">'+c.ex+'</div>':'')+'</div><button class="btn" data-act="next">'+(ses.i+1>=ses.queue.length?'Finish':'Next')+'</button>'}
+    h+='<div class="fb '+(a.ok?'ok':'no')+'" role="status"><h3>'+(a.ok?'Correct':'Not quite')+(a.ok?' · '+secs(a.ms):'')+'</h3>'+(a.ok?'':'<div>The answer is</div><div class="ans">'+c.show+'</div>')+(a.note?'<div>'+esc(a.note)+'</div>':'')+(c.ex?'<div class="small">'+c.ex+'</div>':'')+found(c)+'</div><button class="btn" data-act="next">'+(ses.i+1>=ses.queue.length?'Finish':'Next')+'</button>'}
   return h+'</div>'}
 function viewSummary(){
   if(!ses)return viewSubject();
@@ -490,16 +500,155 @@ function viewSpeedDone(){
   if(sp.misses.length)h+='<h2>Slips</h2><div class="list">'+sp.misses.map(function(m){return '<div><div class="grow">'+m.q+'</div><div>you put '+esc(m.g)+' · <b>'+m.a+'</b></div></div>'}).join('')+'</div>';
   return h+'<button class="btn" data-act="speed" data-id="'+sp.id+'">Go again</button><button class="btn ghost" data-act="speedpick">Pick another round</button></div>'}
 
+/* ---------- Magpie: words a person collects for themselves ----------
+   They photograph a page and circle a word. Only a crop round each circle is kept, in this device's card
+   store until it has been sent; the photo itself is never saved. Claude reads the crops once a day and
+   writes words.json, in the word format above, plus
+     done {item: {n: a line for the learner, or empty}}   every item dealt with
+     ask  [{id, w, item, g, why, best, senses:[{m, cls, pron, syn, ex, gap, form, note}]}]   waiting for a parent to choose
+     also {word id in another list: the sentence they found}   words they already had
+   S.mag[person] is theirs: items {id: {at, g, src, kind, w, cx, t}}, mine {word: {s, t}} their own sentences,
+   rule {word: {pick | m | drop, t}} a parent's choices. */
+var MAX_CIRCLES=5, WEEK_TARGET=5, USE_SET=3, mag=null, magNote='';
+function magFile(uid){return 'magpie-'+uid+'.json'}
+function G(u){var a=S.mag||(S.mag={});return a[u]||(a[u]={items:{},mine:{},rule:{}})}
+function magTouch(u){M.mag[u]=1;saveM();save()}
+function mergeMag(a,b){var o={};['items','mine','rule'].forEach(function(k){var m=o[k]={};[a,b].forEach(function(x){var f=x&&x[k]||{};
+  Object.keys(f).forEach(function(i){var n=f[i],c=m[i];if(!c||(n.t||0)>(c.t||0)||((n.t||0)===(c.t||0)&&canon(n)>canon(c)))m[i]=n})})});return o}
+/* the words to practise: Claude's list, less what a parent removed, plus the ones a parent has settled */
+function magWords(j){
+  var rule=G(j.person).rule,ws=(j.words||[]).concat((j.ask||[]).filter(function(a){return rule[a.id]&&a.senses&&a.senses[rule[a.id].pick]})
+    .map(function(a){var w={id:a.id,w:a.w,g:a.g};Object.assign(w,a.senses[rule[a.id].pick]);return w})),seen={};
+  ws=ws.filter(function(w){if(seen[w.id]||(rule[w.id]&&rule[w.id].drop))return false;return seen[w.id]=true})
+    .map(function(w){return rule[w.id]&&rule[w.id].m?Object.assign({},w,{m:rule[w.id].m}):w});
+  j.live=ws;return {id:j.id,subject:'magpie',title:'My words',lang:'en',words:ws}}
+function magRebuild(u){var f=magFile(u);if(PACKS[f])setPack(f,PACKS[f])}
+function magAsks(){var o=[];S.users.forEach(function(u){var j=PACKS[magFile(u.id)];if(j)(j.ask||[]).forEach(function(a){if(!G(u.id).rule[a.id])o.push({u:u.id,a:a})})});return o}
+function found(c){for(var i=0;c.wid&&i<S.users.length;i++){var u=S.users[i].id,j=PACKS[magFile(u)];if(ses&&ses.u===u&&j&&j.also&&j.also[c.wid])return '<div class="small">You found it in: '+esc(j.also[c.wid])+'</div>'}return ''}
+function monday(){var d=new Date();return addDays(dstr(d),-((d.getDay()+6)%7))}
+/* crops wait in the same store as the cards, which holds far more than localStorage */
+function cropName(u,id){return 'crop-'+u+'~'+id}
+async function cropList(u){var c=await caches.open(STORE),ks=await c.keys();return ks.map(function(k){return decodeURIComponent(k.url.split('/').pop())}).filter(function(n){return n.indexOf(cropName(u,''))===0})}
+async function cropDrop(n){var c=await caches.open(STORE);await c.delete(storeURL(n))}
+
+function usable(u){var g=G(u),j=PACKS[magFile(u)],st=P(u,'magpie').cards,last=0;
+  Object.keys(g.mine).forEach(function(k){last=Math.max(last,g.mine[k].t||0)});
+  var ws=(j&&j.live||[]).filter(function(w){return !g.mine[w.id]&&['pick','word'].some(function(k){var x=st[w.id+'.'+k];return x&&x.s==='R'})});
+  return {words:ws.slice(0,USE_SET),due:ws.length>0&&Date.now()-last>6.5*864e5}}
+function viewMagpie(){
+  var u=user(V.u),j=PACKS[magFile(V.u)],g=G(V.u),c=counts(V.u,'magpie'),p=P(V.u,'magpie');
+  var h=top('Magpie','subjects',u.name)+'<div class="stack">'+warn();
+  if(!j)return h+'<div class="card"><h2>Not ready yet</h2><p class="sub" style="margin-top:8px">Magpie turns on the next time this device connects.</p></div></div>';
+  if(magNote)h+='<p class="note" role="status">'+esc(magNote)+'</p>';
+  var done=j.done||{},ids=Object.keys(g.items),wait=ids.filter(function(i){return !done[i]}).length,wk=ids.filter(function(i){return g.items[i].at>=monday()}).length,use=usable(V.u),held=(j.ask||[]).filter(function(a){return !g.rule[a.id]}).length;
+  ids.filter(function(i){return done[i]&&done[i].n&&g.items[i].at>=addDays(today(),-7)}).slice(-3).forEach(function(i){h+='<p class="note">'+esc(done[i].n)+'</p>'});
+  function mode(act,x,n,title,sub,on,main){return '<button class="mode'+(main?' main':'')+'" data-act="'+act+'"'+x+(on?'':' disabled')+'><span class="n">'+n+'</span><span><b>'+title+'</b><small>'+sub+'</small></span><span class="go">›</span></button>'}
+  var main=c.due?'review':c.learn?'learn':'add';
+  h+=mode('magadd','','＋','Add words','Found a good one? Photograph the page and circle it.',true,main==='add');
+  h+=mode('start',' data-mode="review"',c.due,'Review',c.due?'Your words that are due back today.':'Nothing is due back today.',c.due,main==='review');
+  h+=mode('start',' data-mode="learn"',c.learn,'Learn',c.learn?'New words, explained once, then you try them.':'No new words are waiting.',c.learn,main==='learn');
+  if(use.due)h+=mode('maguse','',use.words.length,'Use them','Write a sentence of your own for words you have learned.',true);
+  if((j.live||[]).length)h+=mode('magbook','',j.live.length,'My magpie book','Every word you have collected.',true);
+  if(wait)h+='<p class="sub">'+(wait===1?'1 thing you added is':wait+' things you added are')+' waiting to be made into cards. That usually takes a day.</p>';
+  if(held)h+='<p class="sub">'+(held===1?'1 word has':held+' words have')+' more than one meaning. A parent is choosing the right one.</p>';
+  return h+'<div class="stats"><div class="stat"><b>'+wk+' of '+WEEK_TARGET+'</b><span>added this week</span></div><div class="stat"><b>'+(p.days[today()]||0)+'</b><span>answers today</span></div><div class="stat"><b>'+c.known+'</b><span>of '+c.total+' cards known</span></div></div></div>'}
+function photoBtn(label,cam,cls){return '<label class="btn'+(cls||'')+'">'+label+'<input type="file" accept="image/*" data-photo="1"'+(cam?' capture="environment"':'')+'></label>'}
+function viewMagAdd(){
+  return top('Add words','subject')+'<div class="stack"><div class="card stack"><h2>Photograph the page</h2><p class="sub">Get close, so the words are easy to read. A list you wrote by hand works too.</p>'+photoBtn('Take a photo',true)+photoBtn('Choose a photo',false,' ghost')+'<p class="sub" id="magmsg" role="status"></p></div>'
+    +'<div class="card stack"><h2>Or type it</h2><div><label for="mw">Word or phrase</label><input id="mw" type="text" maxlength="60" autocomplete="off" autocapitalize="off"></div><div><label for="mc">The sentence you found it in, if you can</label><input id="mc" type="text" maxlength="400" autocomplete="off"></div><div><label for="mg">What do you think it means?</label><input id="mg" type="text" maxlength="200" autocomplete="off"></div><div><label for="ms">Book</label><input id="ms" type="text" maxlength="80" autocomplete="off" value="'+esc(S.magBook||'')+'"></div><button class="btn" data-act="magtype">Save</button><p class="sub" id="mtmsg" role="status"></p></div></div>'}
+function openPhoto(f){
+  if(!f)return;msg('magmsg','Opening the photo…');
+  var bad=function(){msg('magmsg','That photo could not be opened. Try another.')},rd=new FileReader();rd.onerror=bad;
+  rd.onload=function(){var im=new Image();im.onerror=bad;im.onload=function(){
+    var k=Math.min(1,2400/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);
+    if(!cv.width||!cv.height||V.name!=='magadd'){if(V.name==='magadd')bad();return}
+    cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);mag={u:V.u,page:cv,rings:[],cur:null,crops:null};go('magpick',{u:V.u,sid:'magpie'})};im.src=rd.result};
+  rd.readAsDataURL(f)}
+function viewMagPick(){
+  if(!mag)return viewMagAdd();var n=mag.rings.length;
+  return top('Circle the words','magadd',n+' of '+MAX_CIRCLES)+'<div class="stack"><p class="sub">Draw round a word or phrase with your finger. For a list you wrote, draw round the whole list.</p><canvas class="page" id="page" aria-label="Your photo. Draw round each word."></canvas><p class="sub center" id="magmsg" role="status"></p><div class="row" style="justify-content:center"><button class="btn ghost" data-act="magundo"'+(n?'':' disabled')+'>Undo</button><button class="btn" data-act="magnext"'+(n?'':' disabled')+'>Next</button></div></div>'}
+function ring(x,pts,w){x.beginPath();pts.forEach(function(p,i){x[i?'lineTo':'moveTo'](p[0],p[1])});x.lineWidth=w;x.lineJoin=x.lineCap='round';x.strokeStyle='#e0358b';x.stroke()}
+function drawPage(){
+  var el=document.getElementById('page');if(!el||!mag)return;var pg=mag.page;
+  var k=Math.min((app.clientWidth-32)/pg.width,Math.max(260,window.innerHeight*.62)/pg.height,1),d=Math.min(2,window.devicePixelRatio||1);
+  el.style.width=Math.round(pg.width*k)+'px';el.style.height=Math.round(pg.height*k)+'px';el.width=Math.round(pg.width*k*d);el.height=Math.round(pg.height*k*d);
+  function paint(){var x=el.getContext('2d');x.setTransform(1,0,0,1,0,0);x.drawImage(pg,0,0,el.width,el.height);x.scale(k*d,k*d);mag.rings.concat(mag.cur?[mag.cur]:[]).forEach(function(r){ring(x,r,3/k)})}
+  function at(e){var b=el.getBoundingClientRect();return [Math.max(0,Math.min(pg.width,(e.clientX-b.left)*pg.width/b.width)),Math.max(0,Math.min(pg.height,(e.clientY-b.top)*pg.height/b.height))]}
+  paint();
+  el.onpointerdown=function(e){if(mag.cur)return;e.preventDefault();if(mag.rings.length>=MAX_CIRCLES){msg('magmsg','Five at a time. Save these, then add more.');return}try{el.setPointerCapture(e.pointerId)}catch(x){}mag.pid=e.pointerId;mag.cur=[at(e)]};
+  el.onpointermove=function(e){if(mag.cur&&e.pointerId===mag.pid){mag.cur.push(at(e));paint()}};
+  el.onpointercancel=function(){mag.cur=null;paint()};
+  el.onpointerup=function(e){if(!mag.cur||e.pointerId!==mag.pid)return;var r=mag.cur,b=box(r);mag.cur=null;
+    if((b.x2-b.x1)*k<18||(b.y2-b.y1)*k<8){paint();msg('magmsg','Draw all the way round the word.');return}r.push(r[0]);mag.rings.push(r);render()}}
+function box(r){var xs=r.map(function(p){return p[0]}),ys=r.map(function(p){return p[1]});return {x1:Math.min.apply(0,xs),x2:Math.max.apply(0,xs),y1:Math.min.apply(0,ys),y2:Math.max.apply(0,ys)}}
+/* the circled word with the lines above and below it, so its sentence can be read */
+function cropOf(r){
+  var pg=mag.page,b=box(r),h=b.y2-b.y1,big=h>pg.height*.25,up=big?h*.05:Math.max(h*3,pg.height*.06),y=Math.max(0,b.y1-up),y2=Math.min(pg.height,b.y2+up);
+  var wide=big?(b.x2-b.x1)*.05:pg.width,x=Math.max(0,b.x1-wide),x2=Math.min(pg.width,b.x2+wide),k=Math.min(1,1600/Math.max(x2-x,y2-y));
+  var cv=document.createElement('canvas');cv.width=Math.max(1,Math.round((x2-x)*k));cv.height=Math.max(1,Math.round((y2-y)*k));var c=cv.getContext('2d');
+  c.drawImage(pg,x,y,x2-x,y2-y,0,0,cv.width,cv.height);ring(c,r.map(function(p){return [(p[0]-x)*k,(p[1]-y)*k]}),3);
+  return cv.toDataURL('image/jpeg',.8)}
+function viewMagGuess(){
+  if(!mag||!mag.crops)return viewMagAdd();
+  return top('What might it mean?','magback')+'<div class="stack"><p class="sub">Have a guess from the sentence. You will see how close you were when the card comes back. Leave it blank for a list.</p>'+mag.crops.map(function(c,i){return '<div class="card"><img class="crop" alt="Your circled words, number '+(i+1)+'" src="'+c+'"><label for="g'+i+'">I think it means</label><input id="g'+i+'" type="text" maxlength="200" autocomplete="off"></div>'}).join('')+'<div class="card"><label for="ms">Which book is it from?</label><input id="ms" type="text" maxlength="80" autocomplete="off" value="'+esc(S.magBook||'')+'"></div><button class="btn" data-act="magsave">Save</button><p class="sub" id="magmsg" role="status"></p></div>'}
+function newItem(o){var d=Date.now();o.id='m'+d.toString(36)+Math.random().toString(36).slice(2,6);o.at=today();o.t=d;return o}
+function val(id){return ((document.getElementById(id)||{}).value||'').trim()}
+function addItem(u,it){var id=it.id;delete it.id;G(u).items[id]=it}
+var magSaving=false;
+async function magSave(){
+  if(magSaving)return;magSaving=true;var u=mag.u,src=val('ms'),its=mag.crops.map(function(c,i){return newItem({kind:'photo',g:val('g'+i),src:src})});
+  msg('magmsg','Saving…');
+  try{for(var i=0;i<its.length;i++)await storePut(cropName(u,its[i].id),{id:its[i].id,jpg:mag.crops[i]})}
+  catch(e){magSaving=false;msg('magmsg','This device could not save the photo. Type the words instead.');return}
+  its.forEach(function(x){addItem(u,x)});S.magBook=src;magSaving=false;mag=null;magTouch(u);
+  magNote='Saved. Your cards will be ready in about a day.';go('subject',{u:u,sid:'magpie'});syncSoon()}
+function viewMagUse(){
+  var ws=usable(V.u).words;if(!ws.length)return viewMagpie();
+  return top('Use them','subject')+'<div class="stack"><p class="sub">Write a sentence of your own for each one. Make it about anything you like.</p>'+ws.map(function(w){return '<div class="card"><h2>'+esc(w.w)+'</h2><p class="sub" style="margin:6px 0 10px">'+esc(w.m)+'</p><label for="u-'+esc(w.id)+'">My sentence</label><textarea class="mine" id="u-'+esc(w.id)+'" data-w="'+esc(w.id)+'" maxlength="400" style="min-height:84px;font:inherit"></textarea></div>'}).join('')+'<button class="btn" data-act="magused">Save</button><p class="sub" id="magmsg" role="status"></p></div>'}
+function viewMagBook(){
+  var g=G(V.u),ws=(PACKS[magFile(V.u)]||{}).live||[];
+  return top('My magpie book','subject',ws.length+(ws.length===1?' word':' words'))+'<div class="stack">'+ws.slice().reverse().map(function(w){var m=g.mine[w.id];
+    return '<div class="card"><h2>'+esc(w.w)+'</h2><p style="margin:6px 0">'+esc(w.m)+'</p>'+(w.ex?'<p class="sub found">'+esc(w.ex)+(w.src?'<br>'+esc(w.src):'')+'</p>':'')+(m?'<p style="margin-top:10px"><b>Mine:</b> '+esc(m.s)+'</p>':'')+'</div>'}).join('')+'</div>'}
+function parentMagpie(){
+  var asks=magAsks(),h='<h2>Waiting for you</h2>';
+  if(!asks.length)h+='<p class="sub">Nothing to choose. Words with more than one likely meaning wait here before they are taught.</p>';
+  asks.forEach(function(q){var a=q.a;h+='<div class="card stack"><h3>'+esc(a.w||'A word')+' <span class="sub">· '+esc(user(q.u).name)+'</span></h3>'+(a.cx?'<p class="found">'+esc(a.cx)+'</p>':'')+(a.why?'<p class="sub">'+esc(a.why)+'</p>':'')+'<div class="opts" style="margin-top:0">'+(a.senses||[]).map(function(s,i){return '<button class="opt" data-act="magpick1" data-u="'+esc(q.u)+'" data-id="'+esc(a.id)+'" data-n="'+i+'">'+esc(s.m)+(i===a.best?'<span class="small">Claude’s choice for this sentence</span>':'')+'</button>'}).join('')+'</div><button class="btn sm danger" data-act="magdrop" data-u="'+esc(q.u)+'" data-id="'+esc(a.id)+'">Leave this word out</button></div>'});
+  S.users.forEach(function(u){var j=PACKS[magFile(u.id)];if(!j)return;var ws=(j.live||[]).slice().reverse();
+    h+='<h2>'+esc(u.name)+'’s words</h2>';if(!ws.length){h+='<p class="sub">None yet.</p>';return}
+    h+='<div class="list">'+ws.map(function(w){var m=G(u.id).mine[w.id],x=' data-u="'+esc(u.id)+'" data-id="'+esc(w.id)+'"',key=u.id+'/'+w.id;
+      return '<div><div class="grow"><b>'+esc(w.w)+'</b><br>'+(parent.edit===key?'<input id="medit" type="text" maxlength="300" aria-label="Meaning of '+esc(w.w)+'" value="'+esc(w.m)+'">':'<span class="sub">'+esc(w.m)+(m?'<br>Own sentence: '+esc(m.s):'')+'</span>')+'</div>'+(parent.edit===key?'<button class="btn sm" data-act="magkeep"'+x+'>Save</button>':'<button class="btn sm ghost" data-act="magedit"'+x+'>Edit</button><button class="btn sm danger" data-act="magdrop"'+x+'>'+(parent.drop===key?'Tap again to remove':'Remove')+'</button>')+'</div>'}).join('')+'</div>'});
+  return h}
+function magRule(u,id,o){var r=G(u).rule;o.t=Date.now();r[id]=Object.assign({},r[id],o);magTouch(u);magRebuild(u);parent.edit=parent.drop='';render();syncSoon()}
+function magAct(a,id,b){
+  var u=b.dataset.u;if(a!=='magdrop')parent.drop='';magNote='';
+  if(a==='magadd')go('magadd',{u:V.u,sid:'magpie'})
+  else if(a==='magundo'){mag.rings.pop();render()}
+  else if(a==='magnext'){if(mag&&mag.rings.length){mag.crops=mag.rings.map(cropOf);go('magguess',{u:V.u,sid:'magpie'})}}
+  else if(a==='magback')go('magpick',{u:V.u,sid:'magpie'})
+  else if(a==='magsave')magSave()
+  else if(a==='magtype'){var w=val('mw');if(!w){msg('mtmsg','Type a word first.');return}
+    var t=tidy(w),had=cardsFor(V.u,'english').concat(cardsFor(V.u,'magpie')).some(function(c){return c.way==='word'&&c.accept[0]&&tidy(c.accept[0])===t}),it=newItem({kind:'typed',w:w,cx:val('mc'),g:val('mg'),src:val('ms')});
+    S.magBook=it.src;if(!had||it.cx)addItem(V.u,it);magTouch(V.u);
+    magNote=had?'You already have “'+w+'” in your cards.'+(it.cx?' Your sentence will be added to it.':''):'Saved. Your card will be ready in about a day.';go('subject',{u:V.u,sid:'magpie'});syncSoon()}
+  else if(a==='maguse'||a==='magbook')go(a,{u:V.u,sid:'magpie'})
+  else if(a==='magused'){var n=0;app.querySelectorAll('.mine').forEach(function(x){var s=x.value.trim();if(s){G(V.u).mine[x.dataset.w]={s:s,t:Date.now()};n++}});
+    if(!n){msg('magmsg','Write at least one.');return}magTouch(V.u);magNote='Saved in your magpie book.';go('subject',{u:V.u,sid:'magpie'});syncSoon()}
+  else if(a==='magpick1')magRule(u,id,{pick:+b.dataset.n})
+  else if(a==='magedit'){parent.edit=u+'/'+id;render()}
+  else if(a==='magkeep'){var m=val('medit');if(m)magRule(u,id,{m:m})}
+  else if(a==='magdrop'){var held=magAsks().some(function(q){return q.u===u&&q.a.id===id});if(!held&&parent.drop!==u+'/'+id){parent.drop=u+'/'+id;render();return}magRule(u,id,{drop:true})}}
+
 /* ---------- parent ---------- */
 function viewParent(){
   var h=top('Parent','who');
   if(!S.settings.pin)return h+'<div class="stack"><div class="card stack"><h2>Choose a PIN</h2><p class="sub">Four digits. It keeps the settings and results away from small fingers.</p><div><label for="pin1">New PIN</label><input id="pin1" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div><button class="btn" data-act="setpin">Save PIN</button><p class="sub" id="pinmsg"></p></div></div>';
   if(!parent.unlocked)return h+'<div class="stack"><div class="card stack"><h2>Enter your PIN</h2><div><label for="pin2">PIN</label><input id="pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div><button class="btn" data-act="unlock">Open</button><p class="sub" id="pinmsg"></p></div></div>';
-  var tabs=[['progress','Progress'],['people','People and subjects'],['settings','Settings'],['sync','Sync'],['backup','Backup']];
+  var tabs=[['progress','Progress'],['people','People and subjects'],['magpie','Magpie'+(magAsks().length?' ('+magAsks().length+')':'')],['settings','Settings'],['sync','Sync'],['backup','Backup']];
   h+='<div class="tabs">'+tabs.map(function(t){return '<button data-act="ptab" data-id="'+t[0]+'"'+(parent.tab===t[0]?' aria-current="page"':'')+'>'+t[1]+'</button>'}).join('')+'</div><div class="stack">';
   if(parent.tab==='progress')h+=parentProgress();
   else if(parent.tab==='people')h+=parentPeople();
   else if(parent.tab==='settings')h+=parentSettings();
+  else if(parent.tab==='magpie')h+=parentMagpie();
   else if(parent.tab==='sync')h+=parentSync();
   else h+=parentBackup();
   return h+'</div>'}
@@ -541,12 +690,16 @@ function parentBackup(){
      cards/packs.json and the packs it names     read only here
      results/<person>.json                       that person's progress, merged and never simply overwritten
      devices/<device>.json                       written once, when a key is tested
+     magpie/<person>/words.json                  the cards made from a person's own words, read only here
+     magpie/<person>/collected.json              what they collected, their sentences and a parent's choices, merged
+     magpie/<person>/photos/<item>.jpg           a crop round each circled word; removed once its card is made
    The key and these details stay on this device and are left out of backups. */
 var MKEY='studyapp.sync', API='https://api.github.com/repos/';
 function loadM(){var o=null;try{o=JSON.parse(localStorage.getItem(MKEY))}catch(e){}
-  o=o||{};return {on:!!o.on,repo:o.repo||'',key:o.key||'',branch:o.branch||'main',device:o.device||Math.random().toString(36).slice(2,10),shas:o.shas||{},pending:o.pending||0,last:o.last||0,since:o.since||0,err:o.err||''}}
+  o=o||{};return {on:!!o.on,repo:o.repo||'',key:o.key||'',branch:o.branch||'main',device:o.device||Math.random().toString(36).slice(2,10),shas:o.shas||{},pending:o.pending||0,mag:o.mag||{},last:o.last||0,since:o.since||0,err:o.err||''}}
 function saveM(){try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){memoryOnly=true}}
 var M=loadM(), syncing=null, syncAgain=false;
+function owed(){return M.pending||Object.keys(M.mag).length} /* mag: whose own words have changed since they were sent */
 function addPending(){M.pending++;saveM()}
 function recheck(id){Object.keys(M.shas).forEach(function(k){if(id?k==='results/'+id+'.json':k.indexOf('results/')===0)delete M.shas[k]});saveM()}
 function defaultRepo(){var m=location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i);return m?m[1]+'/study-data':''}
@@ -589,8 +742,8 @@ async function api(path,opt){
     if(!r.ok)throw SyncError(explain(r.status,opt.method==='PUT'),r.status);
     try{return await r.json()}catch(e){throw SyncError('GitHub sent something the app could not read. It will try again by itself.',0)}
   }finally{clearTimeout(tm)}}
-function put(path,text,sha){
-  var b={message:'Sync '+path,branch:M.branch,content:btoa(unescape(encodeURIComponent(text)))};if(sha)b.sha=sha;
+function put(path,text,sha,b64){
+  var b={message:'Sync '+path,branch:M.branch,content:b64||btoa(unescape(encodeURIComponent(text)))};if(sha)b.sha=sha;
   return api('/contents/'+path.split('/').map(encodeURIComponent).join('/'),{method:'PUT',body:JSON.stringify(b)})}
 async function tree(){var t=await api('/git/trees/'+encodeURIComponent(M.branch)+'?recursive=1'),o={};
   t.tree.forEach(function(x){if(x.type==='blob')o[x.path]=x.sha});return o}
@@ -616,7 +769,33 @@ async function pullCards(t){
   var names=Object.keys(got);
   for(i=0;i<names.length;i++){await storePut(names[i],got[names[i]]);setPack(names[i],got[names[i]]);M.shas['cards/'+names[i]]=t['cards/'+names[i]]}
   if(feed!==FEED){await storePut('packs.json',feed);FEED=feed;M.shas['cards/packs.json']=ps}
+  await pullMagpie(t,feed);
   packError='';saveM();applyFeed()}
+/* a damaged word file must not stop the other subjects, so the old one is kept */
+async function pullMagpie(t,feed){
+  var ids=Object.keys(feed.people);
+  for(var i=0;i<ids.length;i++){var path='magpie/'+ids[i]+'/words.json',f=magFile(ids[i]),sha=t[path];
+    if(!sha||(PACKS[f]&&M.shas[path]===sha))continue;
+    var j=null;try{j=await blob(sha)}catch(e){if(e.status!==0||!navigator.onLine)throw e}
+    if(j&&Array.isArray(j.words)){await storePut(f,j);setPack(f,j);M.shas[path]=sha}}}
+async function pushMagpie(id,t){
+  var dir='magpie/'+id+'/',path=dir+'collected.json';
+  if(!t[dir+'words.json'])return; /* not set up for this person */
+  var crops=await cropList(id);
+  for(var i=0;i<crops.length;i++){var c=await storeGet(crops[i]),to=dir+'photos/'+c.id+'.jpg';
+    if(!t[to])try{await put(to,'','',c.jpg.split(',')[1])}catch(e){if(e.status!==422||!(await tree())[to])throw e}
+    await cropDrop(crops[i])}
+  for(var tries=0;tries<4;tries++){
+    var sha=t[path];if(sha&&sha===M.shas[path]&&!M.mag[id])return;
+    var remote=sha?await blob(sha):null;
+    if(!user(id))return;
+    delete M.mag[id];S.mag=S.mag||{};S.mag[id]=mergeMag(remote,S.mag[id]);save();magRebuild(id);
+    var g=S.mag[id],text=canon({v:1,person:id,items:g.items,mine:g.mine,rule:g.rule});
+    if(!remote&&!Object.keys(g.items).length)return;
+    if(remote&&text===canon(remote)){M.shas[path]=sha;return}
+    try{var r=await put(path,text,sha);M.shas[path]=r.content.sha;return}
+    catch(e){M.mag[id]=1;if(e.status!==409&&e.status!==422)throw e;t=await tree()}}
+  throw SyncError('Another device was syncing at the same time. The app will try again by itself.',0)}
 
 async function pushPerson(id,t){
   var path='results/'+id+'.json';
@@ -644,16 +823,17 @@ function syncNow(shown){
       var t=await tree();await pullCards(t);
       var ids=S.users.map(function(u){return u.id});
       for(var i=0;i<ids.length;i++)await pushPerson(ids[i],t);
+      for(i=0;i<ids.length;i++)await pushMagpie(ids[i],t);
       M.pending=Math.max(0,M.pending-before);M.last=Date.now();M.err='';
     }catch(e){M.err=e.plain?e.message:'Sync stopped: '+e.message}
-    saveM()})().then(function(){syncing=null;refresh();if(syncAgain){syncAgain=false;if(M.pending&&!M.err)return syncNow()}});
+    saveM()})().then(function(){syncing=null;refresh();if(syncAgain){syncAgain=false;if(owed()&&!M.err)return syncNow()}});
   if(shown)refresh();
   return syncing}
-function syncSoon(){if(M.on&&M.pending)syncNow()}
-function busy(){return V.name==='session'||V.name==='speed'}
+function syncSoon(){if(M.on&&owed())syncNow()}
+function busy(){return V.name==='session'||V.name==='speed'||/^mag./.test(V.name)}
 /* redraw after a sync, but never under someone answering or typing */
 function refresh(){if(busy()||V.name==='summary'||V.name==='speeddone')return;
-  if(V.name==='parent'&&!(parent.unlocked&&(parent.tab==='sync'||parent.tab==='progress')))return;
+  if(V.name==='parent'&&!(parent.unlocked&&(parent.tab==='sync'||parent.tab==='progress'||parent.tab==='magpie')))return;
   var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;render()}
 async function connect(){
   var repo=((document.getElementById('srepo')||{}).value||'').trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),k=((document.getElementById('skey')||{}).value||'').trim();
@@ -678,13 +858,14 @@ function parentSync(){
   var head=syncing?'Syncing…':(M.err?'Not synced':(M.pending?M.pending+(M.pending===1?' answer':' answers')+' waiting to sync':'✓ All answers synced'));
   return '<div class="card stack"><h3 id="sstate">'+head+'</h3>'+(M.err&&!syncing?'<p class="note">'+esc(M.err)+(M.pending?' '+M.pending+(M.pending===1?' answer is':' answers are')+' safe on this device.':'')+'</p>':'')+'<p class="sub">'+(M.last?'Last synced '+ago(M.last)+'. ':'')+n+' cards on this device.</p><button class="btn sm" data-act="syncnow"'+(syncing?' disabled':'')+'>Sync now</button></div><div class="card stack"><h3>Change the key or turn sync off</h3><p class="sub">Connected to '+esc(M.repo)+'. Turning sync off removes the key from this device and keeps the cards and results. You can then paste a new key.</p><button class="btn sm danger" data-act="syncoff">'+(parent.armed==='syncoff'?'Tap again to turn off':'Turn off sync')+'</button></div>'}
 window.addEventListener('online',function(){if(M.on)syncNow()});
-document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&M.on&&(M.pending||Date.now()-M.last>3e5))syncNow()});
-setInterval(function(){if(M.on&&(M.pending||M.err)&&!busy()&&document.visibilityState==='visible')syncNow()},45000);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&M.on&&(owed()||Date.now()-M.last>3e5))syncNow()});
+setInterval(function(){if(M.on&&(owed()||M.err)&&!busy()&&document.visibilityState==='visible')syncNow()},45000);
 
 /* ---------- render and events ---------- */
 function render(){
-  var f={who:viewWho,subjects:viewSubjects,subject:viewSubject,session:viewSession,summary:viewSummary,speedpick:viewSpeedPick,speed:viewSpeed,speeddone:viewSpeedDone,parent:viewParent}[V.name]||viewWho;
+  var f={who:viewWho,subjects:viewSubjects,subject:viewSubject,session:viewSession,summary:viewSummary,speedpick:viewSpeedPick,speed:viewSpeed,speeddone:viewSpeedDone,parent:viewParent,magadd:viewMagAdd,magpick:viewMagPick,magguess:viewMagGuess,maguse:viewMagUse,magbook:viewMagBook}[V.name]||viewWho;
   app.innerHTML=f();
+  if(V.name==='magpick')drawPage();
   var box=document.getElementById('ans');if(box){box.focus();box.setSelectionRange(box.value.length,box.value.length)}}
 function submitTyped(){var b=document.getElementById('ans');if(!b||!ses||ses.ans)return;if(!b.value.trim()){b.focus();return}submit(b.value.trim())}
 function key(k,target){
@@ -702,6 +883,7 @@ app.addEventListener('click',function(e){
   var ins=e.target.closest('[data-ins]');if(ins){var bx=document.getElementById('ans');if(bx){bx.setRangeText(ins.dataset.ins,bx.selectionStart,bx.selectionEnd,'end');bx.focus()}return}
   var ob=e.target.closest('[data-opt]');if(ob&&ses&&!ses.ans){var c=ses.queue[ses.i].c;if(c.kind==='yn')submit(ob.dataset.opt);else{var i=+ob.dataset.opt;submit(ses.opts[i]);if(ses&&ses.ans){ses.ans.given=i;render()}}return}
   var b=e.target.closest('[data-act]');if(!b||b.disabled)return;var a=b.dataset.act,id=b.dataset.id;
+  if(/^(subjects?|start|who)$/.test(a))magNote='';
   if(a!=='deluser'&&a!=='restore'&&a!=='syncoff')parent.armed='';
   if(a==='who'){ses=null;sp=null;parent.unlocked=false;go('who')}
   else if(a==='user')go('subjects',{u:id})
@@ -719,10 +901,11 @@ app.addEventListener('click',function(e){
   else if(a==='parent')go('parent')
   else if(a==='ptab'){parent.tab=id;render()}
   else if(a==='pu'){parent.u=id;render()}
+  else if(a.slice(0,3)==='mag')magAct(a,id,b)
   else if(a==='setpin'){var v=(document.getElementById('pin1')||{}).value||'';if(!/^\d{4}$/.test(v)){msg('pinmsg','Use exactly four digits.');return}S.settings.pin=v;parent.unlocked=true;save();render()}
   else if(a==='unlock'){var w=(document.getElementById('pin2')||{}).value||'';if(w===S.settings.pin){parent.unlocked=true;render()}else msg('pinmsg','That PIN does not match.')}
   else if(a==='adduser'){var nm=((document.getElementById('newuser')||{}).value||'').trim();if(!nm)return;var nid=nm.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'user';while(user(nid))nid+='-'+rnd(10);var fp0=feedPerson(nid),ls=fp0?Object.keys(fp0.subjects||{}).filter(function(k){return (fp0.subjects[k].packs||[]).length}):[];S.users.push({id:nid,name:nm,subjects:ls.length?ls:['maths']});recheck(nid);save();render()}
-  else if(a==='deluser'){if(parent.armed!=='del-'+id){parent.armed='del-'+id;render();return}parent.armed='';S.users=S.users.filter(function(u){return u.id!==id});delete S.prog[id];recheck(id);save();render()}
+  else if(a==='deluser'){if(parent.armed!=='del-'+id){parent.armed='del-'+id;render();return}parent.armed='';S.users=S.users.filter(function(u){return u.id!==id});delete S.prog[id];if(S.mag)delete S.mag[id];recheck(id);save();render()}
   else if(a==='togsub'){var u=user(b.dataset.u),ix=u.subjects.indexOf(id);if(ix>=0){if(u.subjects.length>1)u.subjects.splice(ix,1)}else u.subjects.push(id);save();render()}
   else if(a==='addsub'){var sn=((document.getElementById('newsub')||{}).value||'').trim();if(!sn)return;var sid='x-'+sn.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');if(!S.custom[sid]&&!CATALOGUE[sid])S.custom[sid]={name:sn};save();render()}
   else if(a==='seen'){S.settings.seenBefore=!S.settings.seenBefore;save();render()}
@@ -735,7 +918,7 @@ app.addEventListener('click',function(e){
     if(parent.armed!=='restore'){parent.armed='restore';var keep=txt;render();var r2=document.getElementById('rs');if(r2)r2.value=keep;return}
     parent.armed='';S=o;if(!S.custom)S.custom={};if(!S.prog)S.prog={};applyFeed();recheck();save();go('who')}
 });
-app.addEventListener('change',function(e){var s=e.target.closest('[data-set]');if(s){S.settings[s.dataset.set]=+s.value;save()}});
+app.addEventListener('change',function(e){if(e.target.dataset.photo){openPhoto(e.target.files&&e.target.files[0]);return}var s=e.target.closest('[data-set]');if(s){S.settings[s.dataset.set]=+s.value;save()}});
 document.addEventListener('keydown',function(e){
   if(e.target&&e.target.id==='ans'){if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submitTyped()}return}
   if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
@@ -762,11 +945,12 @@ async function loadCards(){
   FEED=feed;var files=feedFiles(feed);
   for(var i=0;i<files.length;i++){var j=null;try{j=await get(files[i])}catch(e){}
     if(j&&j.cards)setPack(files[i],j);
-    else{delete M.shas['cards/'+files[i]];packError='Some cards could not be loaded. Connect to the internet and open the app again.'}}}
+    else{delete M.shas['cards/'+files[i]];packError='Some cards could not be loaded. Connect to the internet and open the app again.'}}
+  for(var id in feed.people){var w=null;try{w=await get(magFile(id))}catch(e){}if(w&&w.words)setPack(magFile(id),w);else delete M.shas['magpie/'+id+'/words.json']}}
 async function boot(){
   try{localStorage.setItem(KEY+'.t','1');localStorage.removeItem(KEY+'.t')}catch(e){memoryOnly=true}
   await loadCards();applyFeed();
-  window.__study={bestVoice:bestVoice,S:function(){return S},M:function(){return M},ses:function(){return ses},sp:function(){return sp},cardsFor:cardsFor,render:render,FEED:function(){return FEED},applyFeed:applyFeed,mergeProg:mergeProg,syncNow:syncNow};render();
+  window.__study={bestVoice:bestVoice,S:function(){return S},M:function(){return M},ses:function(){return ses},sp:function(){return sp},cardsFor:cardsFor,render:render,FEED:function(){return FEED},applyFeed:applyFeed,mergeProg:mergeProg,mergeMag:mergeMag,syncNow:syncNow};render();
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
   if(M.on)syncNow()}
