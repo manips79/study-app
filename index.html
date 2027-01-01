@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Study app</title>
-<meta name="claude:search" content="A practice app for school subjects. A learner picks a profile and a subject, learns new cards once, then keys in each answer on a number keypad or picks from four choices and is told at once whether it was right. Cards come back at growing intervals, with timed mental-maths speed rounds and a parent page behind a PIN. A spaced repetition flashcard trainer, similar in purpose to Anki.">
+<meta name="claude:search" content="A practice app for school subjects. A learner picks a profile and a subject, learns new cards once, then keys in each answer on a number keypad, types it or picks from four choices and is told at once whether it was right. Cards come back at growing intervals, with timed mental-maths speed rounds and a parent page behind a PIN. A spaced repetition flashcard trainer, similar in purpose to Anki.">
 <meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="icons/icon-192.png">
@@ -107,10 +107,19 @@ p{margin:0}
 .list{border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
 .list>div{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .list>div:first-child{border-top:0}
+.type{display:block;margin:18px auto 0;max-width:460px;min-height:64px;font-size:26px!important;text-align:center;font-family:var(--body)}
+.accents{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px auto 0;max-width:560px}
+.accents button{min-width:48px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--key);font-size:21px}
+.accents .wide{padding:0 14px;font-size:16px}
+.typego{display:flex;gap:10px;margin-top:14px}.typego .btn{flex:2}.typego .ghost{flex:1;font-size:17px;padding:0 8px}
+.near{color:var(--hold);background:var(--hold-bg);border-radius:12px;padding:10px 14px;margin-top:12px;text-align:center}
+.pic{display:block;max-width:100%;max-height:220px;margin:0 auto 14px;border-radius:14px;background:#fff}
+.hint{text-align:center;color:var(--muted);font-size:16px;margin-top:8px}
 .list .grow{flex:1 1 200px}
 .tabs{display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:14px}
 .tabs button{border:0;background:none;padding:12px 14px;min-height:48px;color:var(--muted);border-bottom:3px solid transparent;font-family:var(--display);font-size:18px;white-space:nowrap}
 .tabs button[aria-current]{color:var(--ink);border-color:var(--accent)}
+a{color:var(--accent)}
 input[type=text],input[type=password],textarea,select{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:10px 12px;min-height:48px;width:100%}
 textarea{min-height:130px;font-size:13px;font-family:ui-monospace,Menlo,monospace}
 label{font-size:15px;color:var(--muted);display:block;margin-bottom:4px}
@@ -132,7 +141,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 <script>
 (function(){
 'use strict';
-var KEY='studyapp.v1', VERSION='1.3.1 (1 Jan 2027)';
+var KEY='studyapp.v1', VERSION='1.4 (1 Jan 2027)';
 var app=document.getElementById('app');
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function pad2(n){return String(n).padStart(2,'0')}
@@ -162,9 +171,62 @@ function feedPerson(uid){return FEED&&FEED.people[uid]?FEED.people[uid]:null}
 function feedSub(uid,sid){if(!FEED)return null;var p=FEED.people[uid]||FEED.people[FEED.unlinked_people_use]||{};return (p.subjects||{})[sid]||{}}
 function packsFor(uid,sid){var f=feedSub(uid,sid);if(f)return f.packs||[];var c=CATALOGUE[sid];return c?c.packs:[]}
 function speedOn(uid,sid){var f=feedSub(uid,sid);if(f)return !!f.speed;return !!(CATALOGUE[sid]&&CATALOGUE[sid].speed)}
-function cardsFor(uid,sid){var out=[];packsFor(uid,sid).forEach(function(f){if(PACKS[f])out=out.concat(PACKS[f].cards)});return out}
+function cardsFor(uid,sid,pk){var out=[],say={};packsFor(uid,sid).forEach(function(f){if(PACKS[f]&&(!pk||pk===f))out=out.concat(PACKS[f].all)});
+  return out.filter(function(c){return c.way!=='hear'||(c.lang in say?say[c.lang]:say[c.lang]=canSay(c.lang))})} /* a device with no voice skips the listening cards */
 function allSubjects(){var ids=Object.keys(CATALOGUE);if(FEED&&FEED.names)Object.keys(FEED.names).forEach(function(k){if(ids.indexOf(k)<0)ids.push(k)});return ids.concat(Object.keys(S.custom))}
 function feedNote(u){if(!FEED)return 'Cards: the standard packs.';var fp=FEED.people[u.id];if(fp)return 'Cards: their own set.';var d=FEED.people[FEED.unlinked_people_use];return d?'No set of their own: uses '+esc(d.name)+'’s cards.':'No set of their own: no cards.'}
+
+/* ---------- word lists ----------
+   A pack can hold words as well as cards. Each word is stored once and becomes one card per way of
+   asking it, so a list needs only its words, and a subject can have any number of lists.
+     pack  {id, title, subject, lang, ways, cards:[], words:[...], pairs:[...], media:{file:data URI}, credits:[...]}
+     word  {id, w, m, and if known: alts (other right spellings), malts (other right meanings),
+            cls (noun...), pron, syn, ex (a sentence), gap (a sentence with ____ where the word goes) and
+            form (the exact form that fits the gap), note (shown when learning), top (topic),
+            img (a name in media), from (date it is released), teach (new, so never asked cold)}
+     pair  {id, a, b, top}   two words that sound alike: hear one, choose which
+   ways: pick = see the word, choose the meaning; mean = see the word, type the meaning;
+         word = see the meaning (and picture), type the word. */
+var WAYS={english:['pick','word'],french:['mean','word']}, LANG={french:'fr'}, KINDS=['num','frac','yn','choice','text'];
+var ACCENTS=['é','è','ê','ë','à','â','ç','î','ï','ô','û','ù','œ'];
+function setPack(f,j){j.all=j.cards.concat(expand(j)).filter(function(c){return KINDS.indexOf(c.kind)>=0});PACKS[f]=j}
+function expand(j){
+  var ws=j.words||[],lang=j.lang||LANG[j.subject]||'en',ways=j.ways||WAYS[j.subject]||['pick','word'],same={};
+  ws.forEach(function(w){var k=tidy(w.m);(same[k]||(same[k]=[])).push(w.w)});
+  var heard=[].concat.apply([],(j.pairs||[]).map(function(p){return ['a','b'].map(function(k){var it=p[k],other=p[k==='a'?'b':'a'];
+    return {id:p.id+'.'+k,wid:p.id,way:'hear',lang:lang,top:p.top||'Sounds',fam:p.top||'Sounds',say:it,syn:[],q:'Which word do you hear?',show:esc(it),ex:'The other one is “'+esc(other)+'”.',kind:'choice',a:esc(it),pool:[esc(other)]}})}));
+  return [].concat.apply([],ws.map(function(w){return ways.map(function(way){
+    var ask=way==='word',ex=[w.cls||w.pron?[w.cls?'<i>'+esc(w.cls)+'</i>':'',esc(w.pron||'')].filter(Boolean).join(' · '):'',w.syn?'Similar: '+esc([].concat(w.syn).join(', ')):'',w.ex?esc(w.ex):''].filter(Boolean).join('<br>');
+    var c={id:w.id+'.'+way,wid:w.id,way:way,lang:lang,top:w.top||j.title||'Words',fam:w.top||j.title||'Words',cls:w.cls||'',syn:[].concat(w.syn||[]),img:w.img||'',say:w.w,from:w.from||'',
+      q:esc(ask?w.m:w.w),show:esc(ask?w.w:w.m),ex:ex,kind:way==='pick'?'choice':'text',a:ask?w.w:way==='pick'?esc(w.m):w.m};
+    if(w.note)c.more=esc(w.note);
+    if(ask&&w.gap)c.gap=esc(w.gap);
+    if(w.teach)c.teach=true;
+    if(ask){c.accept=[w.w].concat(w.alts||[],w.form||[],same[tidy(w.m)]);c.type=lang;if(lang==='en')c.hint='Starts with '+w.w.charAt(0)+' · '+w.w.replace(/[^A-Za-zÀ-ÿ]/g,'').length+' letters'}
+    else if(way==='mean'){c.accept=[w.m].concat(w.malts||[]);c.type='en'}
+    return c})})).concat(heard)}
+function pic(f){for(var k in PACKS)if(PACKS[k].media&&PACKS[k].media[f])return PACKS[k].media[f];return ''}
+/* three wrong meanings: same kind of word and similar length first */
+function wrongFor(c){
+  if(c.pool)return shuffle(c.pool).slice(0,3);
+  var seen={},len=plain(c.a).length;seen[c.a]=1;
+  var o=cardsFor(ses.u,ses.sid).filter(function(x){if(x.way!=='pick'||seen[x.a]||c.syn.indexOf(x.say)>=0||x.syn.indexOf(c.say)>=0)return false;seen[x.a]=1;return true});
+  o=o.map(function(x){return [(x.cls===c.cls?0:1000)+Math.abs(plain(x.a).length-len),x.a]}).sort(function(a,b){return a[0]-b[0]});
+  return shuffle(o.slice(0,12)).slice(0,3).map(function(x){return x[1]})}
+/* lists the person can choose between, when a subject has more than one */
+var listPick={};
+function lists(uid,sid){return packsFor(uid,sid).filter(function(f){return PACKS[f]&&PACKS[f].all.length})}
+function picked(uid,sid){var p=listPick[uid+'/'+sid];return p&&lists(uid,sid).indexOf(p)>=0?p:''}
+/* one way of asking each word per set, so one answer never gives away another */
+function oncePerWord(list){var seen={};return list.filter(function(c){if(!c.wid)return true;if(seen[c.wid])return false;return seen[c.wid]=true})}
+
+/* ---------- reading aloud: the device's own voices, which work with no internet ---------- */
+var VOICE={fr:'fr-FR',en:'en-GB'};
+function voices(l){try{return speechSynthesis.getVoices().filter(function(v){return v.lang.slice(0,2)===l})}catch(e){return []}}
+function canSay(l){if(!window.speechSynthesis)return false;try{return !speechSynthesis.getVoices().length||voices(l).length>0}catch(e){return false}}
+function say(t,l){if(!canSay(l))return;try{var u=new SpeechSynthesisUtterance(t),vs=voices(l);u.lang=VOICE[l]||l;u.rate=.85;
+  var v=vs.filter(function(x){return x.lang.replace('_','-')===u.lang})[0]||vs[0];if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function sayBtn(c){return c.say&&canSay(c.lang)?'<p class="center" style="margin-top:12px"><button class="btn ghost sm" data-act="say">🔊 Listen</button></p>':''}
 
 /* ---------- storage ---------- */
 var memoryOnly=false;
@@ -201,7 +263,7 @@ function applyFeed(){
   if(ch)save()}
 
 /* ---------- scheduling ---------- */
-function fastLimit(c){return c.kind==='choice'?12000:8000}
+function fastLimit(c){return c.kind==='text'?10000+400*c.a.length:c.kind==='choice'?12000:8000}
 function fuzz(n){return n<4?n:Math.max(1,Math.round(n*(0.9+Math.random()*0.2)))}
 function logAnswer(u,sid,id,ok,ms,mode){var p=P(u,sid),t=today();p.log.push([Date.now(),id,ok?1:0,Math.round(ms),mode]);if(p.log.length>3000)p.log.splice(0,p.log.length-3000);p.days[t]=(p.days[t]||0)+1;addPending()}
 function grade(u,sid,c,ok,ms,mode){
@@ -223,9 +285,10 @@ function grade(u,sid,c,ok,ms,mode){
   /* t lets two copies of the same card be merged: the later answer wins. */
   if(st[c.id])st[c.id].t=Date.now();
 }
-function counts(u,sid){
+function waiting(c){return c.from&&c.from>today()} /* not released yet */
+function counts(u,sid,pk){
   var st=P(u,sid).cards,t=today(),o={due:0,learn:0,unseen:0,known:0,total:0};
-  cardsFor(u,sid).forEach(function(c){var x=st[c.id];o.total++;
+  cardsFor(u,sid,pk).forEach(function(c){var x=st[c.id];if(!x&&waiting(c))return;o.total++;
     if(!x){if(S.settings.seenBefore&&!c.teach)o.unseen++;else o.learn++}
     else if(x.s==='L')o.learn++;
     else{o.known++;if(x.due<=t)o.due++}});
@@ -235,8 +298,24 @@ function streak(u){var t=today(),n=0,any=function(d){var a=S.prog[u]||{};for(var
 
 /* ---------- answer checking ---------- */
 function norm(s){return String(s).replace(/[\s,  ]/g,'').replace(/−/g,'-')}
+/* typed words: capitals, spaces, hyphens, full stops and curly quotes never matter */
+function tidy(s){return String(s).normalize('NFC').toLowerCase().replace(/œ/g,'oe').replace(/[’‘`´]/g,"'").replace(/\([^)]*\)/g,' ').replace(/[-‐–—.,;:!?…"“”]/g,' ').replace(/\s+/g,' ').replace(/ ?' ?/g,"'").trim()}
+function bare(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
+function oneOut(a,b){if(a===b||Math.abs(a.length-b.length)>1)return false;var i=0;while(i<a.length&&a[i]===b[i])i++;
+  return a.slice(i+1)===b.slice(i+1)||a.slice(i)===b.slice(i+1)||a.slice(i+1)===b.slice(i)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))}
+var ART=/^(l'|(le|la|les|un|une|des) )/;
+/* near: a slip worth one more go before it is marked */
+function checkText(c,given){
+  var g=tidy(given),ok=c.accept.map(tidy);if(!g)return {ok:false};
+  if(c.type==='en'){var lead=/^(to|the|a|an) /;if(c.way==='mean'){g=g.replace(lead,'');ok=ok.map(function(x){return x.replace(lead,'')})}return ok.indexOf(g)>=0?{ok:true}:{ok:false,note:g.length>4&&ok.some(function(x){return oneOut(x,g)})?'So close: one letter was out.':''}}
+  if(ok.indexOf(g)>=0)return {ok:true};
+  if(ok.some(function(x){return bare(x)===bare(g)}))return {ok:false,near:'Nearly. Check the accents.',note:'The letters were right. The accents were not.'};
+  if(ok.some(function(x){return ART.test(x)&&bare(x.replace(ART,''))===bare(g)}))return {ok:false,near:'Nearly. Add the little word in front, such as le or la.',note:'It needs the little word in front.'};
+  if(ok.some(function(x){return ART.test(x)&&ART.test(g)&&bare(x.replace(ART,''))===bare(g.replace(ART,''))}))return {ok:false,note:'Right word. The little word in front was wrong.'};
+  return {ok:false,note:g.length>4&&ok.some(function(x){return oneOut(bare(x),bare(g))})?'So close: one letter was out.':''}}
 function check(c,given){
   var g;
+  if(c.kind==='text')return checkText(c,given);
   if(c.kind==='num'){g=norm(given);if(g===''||g==='-'||g==='.')return {ok:false};return {ok:Math.abs(parseFloat(g)-parseFloat(c.a))<1e-9}}
   if(c.kind==='frac'){g=norm(given);if(g===c.a)return {ok:true};var m=g.match(/^(-?\d+)\/(\d+)$/),a=c.a.split('/').map(Number);
     if(m&&+m[2]!==0&&(+m[1])*a[1]===(+m[2])*a[0])return {ok:false,note:'That is the right value. Give it in its simplest form.'};return {ok:false}}
@@ -286,13 +365,14 @@ function viewSubjects(){
   h+='</div></div>';return h}
 
 function viewSubject(){
-  var u=user(V.u),sid=V.sid,c=counts(V.u,sid),p=P(V.u,sid),spd=speedOn(V.u,sid);
+  var u=user(V.u),sid=V.sid,ls=lists(V.u,sid),pk=picked(V.u,sid),c=counts(V.u,sid,pk),p=P(V.u,sid),spd=speedOn(V.u,sid);
   var h=top(subjName(sid),'subjects',u.name)+'<div class="stack">'+warn();
   if(!c.total&&!spd){h+='<div class="card"><h2>No cards yet</h2><p class="sub" style="margin-top:8px">'+(feedPerson(V.u)?'Cards for this subject have not been built yet.':'Cards for this subject have not been added. They are on the plan.')+'</p></div></div>';return h}
   var main=c.due?'review':(c.learn?'learn':(c.unseen?'check':''));
   function mode(act,n,title,sub){return '<button class="mode'+(main===act?' main':'')+'" data-act="start" data-mode="'+act+'"'+(n?'':' disabled')+'><span class="n">'+n+'</span><span><b>'+title+'</b><small>'+sub+'</small></span><span class="go">›</span></button>'}
+  if(ls.length>1)h+='<div class="row" role="group" aria-label="Which list">'+[''].concat(ls).map(function(f){return '<button class="btn sm'+(f===pk?'':' ghost')+'" data-act="list" data-id="'+esc(f)+'" aria-pressed="'+(f===pk)+'">'+esc(f?PACKS[f].title||f:'Everything')+'</button>'}).join('')+'</div>';
   if(c.total){
-    h+=mode('review',c.due,'Review',c.due?'Cards that are due back today. Key in every answer.':'Nothing is due back today.');
+    h+=mode('review',c.due,'Review',c.due?'Cards that are due back today. Answer every one.':'Nothing is due back today.');
     h+=mode('learn',c.learn,'Learn',c.learn?'New cards, explained once, then you try them. '+Math.min(c.learn,S.settings.learnSize)+' at a time.':'No new cards are waiting.');
     if(S.settings.seenBefore)h+=mode('check',c.unseen,'Check-in',c.unseen?'Cards you have met before. Show what you already know, '+Math.min(c.unseen,S.settings.checkSize)+' at a time.':'Every card has been checked.');
   }
@@ -303,32 +383,42 @@ function viewSubject(){
 
 /* ---------- sessions ---------- */
 function startSession(mode){
-  var u=V.u,sid=V.sid,st=P(u,sid).cards,t=today(),all=cardsFor(u,sid),list=[];
-  if(mode==='review'){list=all.filter(function(c){var x=st[c.id];return x&&x.s==='R'&&x.due<=t});list.sort(function(a,b){return st[a.id].due<st[b.id].due?-1:1});list=shuffle(list.slice(0,S.settings.reviewCap))}
-  else if(mode==='check'){list=interleave(all.filter(function(c){return !st[c.id]&&!c.teach})).slice(0,S.settings.checkSize)}
-  else{list=all.filter(function(c){var x=st[c.id];return (x&&x.s==='L')||(!x&&(c.teach||!S.settings.seenBefore))}).slice(0,S.settings.learnSize)}
+  var u=V.u,sid=V.sid,st=P(u,sid).cards,t=today(),all=cardsFor(u,sid,picked(u,sid)),list=[];
+  if(mode==='review'){list=all.filter(function(c){var x=st[c.id];return x&&x.s==='R'&&x.due<=t});list.sort(function(a,b){return st[a.id].due<st[b.id].due?-1:1});list=shuffle(oncePerWord(list).slice(0,S.settings.reviewCap))}
+  else if(mode==='check'){list=interleave(all.filter(function(c){return !st[c.id]&&!c.teach&&!waiting(c)}));list=oncePerWord(list).slice(0,S.settings.checkSize)}
+  else{list=oncePerWord(all.filter(function(c){var x=st[c.id];return (x&&x.s==='L')||(!x&&!waiting(c)&&(c.teach||!S.settings.seenBefore))})).slice(0,S.settings.learnSize)}
   if(!list.length)return;
   ses={mode:mode,u:u,sid:sid,queue:list.map(function(c){return {c:c,first:true,asks:0}}),i:0,right:0,total:list.length,misses:[],t0:Date.now(),
        phase:mode==='learn'?'intro':'quiz',introI:0,ans:null,buf:'',opts:null,qt:0};
   if(ses.phase==='quiz')prepare();
-  go('session',{u:u,sid:sid})}
+  go('session',{u:u,sid:sid});hear()}
 function interleave(list){var groups={},order=[],out=[],more=true;list.forEach(function(c){var k=c.top||'x';if(!groups[k]){groups[k]=[];order.push(k)}groups[k].push(c)});
   while(more){more=false;order.forEach(function(k){if(groups[k].length){out.push(groups[k].shift());more=true}})}return out}
 function prepare(){var it=ses.queue[ses.i];ses.ans=null;ses.buf='';ses.qt=Date.now();ses.opts=null;
-  if(it&&it.c.kind==='choice'){var wrong=shuffle(it.c.pool||[]).slice(0,3);ses.opts=shuffle([it.c.a].concat(wrong))}}
+  if(it&&it.c.kind==='choice'){ses.opts=shuffle([it.c.a].concat(wrongFor(it.c)))}}
 function submit(given){
   if(!ses||ses.ans)return;var it=ses.queue[ses.i],c=it.c,ms=Date.now()-ses.qt,r=check(c,given);
+  if(r.near&&!it.nudged){it.nudged=true;it.near=r.near;ses.buf=given;render();return}
   it.asks++;ses.ans={ok:r.ok,given:given,note:r.note||'',ms:ms};
   logAnswer(ses.u,ses.sid,c.id,r.ok,ms,ses.mode.charAt(0));
   if(it.first){if(r.ok)ses.right++;else ses.misses.push(c);if(ses.mode!=='learn')grade(ses.u,ses.sid,c,r.ok,ms,ses.mode);else it.firstOk=r.ok}
   if(!r.ok&&it.asks<3&&ses.mode!=='check')ses.queue.push({c:c,first:false,asks:it.asks,firstOk:false});
   else if(ses.mode==='learn')grade(ses.u,ses.sid,c,it.first?r.ok:false,ms,'learn');
-  save();render()}
-function next(){if(!ses)return;if(ses.phase==='intro'){ses.introI++;if(ses.introI>=ses.queue.length){ses.phase='quiz';ses.queue=shuffle(ses.queue);ses.i=0;prepare()}render();window.scrollTo(0,0);return}
-  ses.i++;if(ses.i>=ses.queue.length){go('summary',{u:ses.u,sid:ses.sid});syncSoon();return}prepare();render();window.scrollTo(0,0)}
+  save();render();if(c.kind==='text'||c.way)if(c.lang==='fr'&&ses.ans)say(c.say,c.lang)}
+function next(){if(!ses)return;if(ses.phase==='intro'){ses.introI++;if(ses.introI>=ses.queue.length){ses.phase='quiz';ses.queue=shuffle(ses.queue);ses.i=0;prepare()}render();window.scrollTo(0,0);hear();return}
+  ses.i++;if(ses.i>=ses.queue.length){go('summary',{u:ses.u,sid:ses.sid});syncSoon();return}prepare();render();window.scrollTo(0,0);hear()}
+/* a listening card speaks as it appears */
+function hear(){var c=ses&&ses.queue[ses.phase==='intro'?ses.introI:ses.i].c;if(c&&c.way==='hear'&&!ses.ans)say(c.say,c.lang)}
 
 function famLabel(c){return (c.fam||'').split('::').map(function(w){return w==='AoPS'?w:w.replace(/([A-Z]+)([A-Z][a-z])/g,'$1 $2').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/([A-Za-z])(\d)/g,'$1 $2').replace(/(\d)([A-Za-z])/g,'$1 $2')}).join(' · ')}
 function entryHTML(c){var b=ses.buf;return '<div class="entry" aria-live="polite">'+(c.pre?'<span class="u">'+esc(c.pre)+'</span>':'')+(b?'<span>'+esc(b.replace('-','−'))+'</span>':'<span class="ph">?</span>')+(c.unit?'<span class="u">'+esc(c.unit)+'</span>':'')+'</div>'}
+function typeHTML(c,it){
+  if(ses.ans)return '<div class="entry" style="font-size:28px;max-width:460px"><span>'+esc(ses.ans.given||'–')+'</span></div>';
+  return '<input class="type" id="ans" type="text" lang="'+c.type+'" aria-label="'+(c.type==='fr'?'Type it in French':c.way==='mean'?'Type it in English':'Type the word')+'" placeholder="'+(c.type==='fr'?'In French':c.way==='mean'?'In English':'Type the word')+'" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" value="'+esc(ses.buf)+'">'
+    +(it.near?'<p class="near" role="status">'+esc(it.near)+'</p>':'')
+    +(c.type==='fr'?'<div class="accents">'+ACCENTS.map(function(x){return '<button data-ins="'+x+'">'+x+'</button>'}).join('')+'</div>':'')
+    +'<div class="typego"><button class="btn ghost" data-act="dunno">I don’t know</button><button class="btn" data-act="typed">Check</button></div>'}
+function picHTML(c){var u=c.img&&(c.way==='word'||ses.ans||ses.phase==='intro')?pic(c.img):'';return u?'<img class="pic" alt="" src="'+esc(u)+'">':''}
 function padHTML(kind){var k=['7','8','9','4','5','6','1','2','3',kind==='frac'?'/':'±','0',kind==='frac'?'⌫':'.'],h='<div class="pad">';
   k.forEach(function(x){h+='<button data-key="'+x+'">'+x+'</button>'});
   if(kind!=='frac')h+='<button data-key="⌫" style="grid-column:1/2">⌫</button><button class="enter" data-key="enter" style="grid-column:2/4"'+(ses&&ses.buf||sp&&sp.buf?'':' disabled')+'>Check</button>';
@@ -339,11 +429,12 @@ function viewSession(){
   var title={review:'Review',learn:'Learn',check:'Check-in'}[ses.mode],h,c;
   if(ses.phase==='intro'){
     c=ses.queue[ses.introI].c;
-    h=top(title,'quit',(ses.introI+1)+' of '+ses.queue.length)+'<div class="stack"><p class="sub">Read each one. You will be asked them all in a moment.</p><div class="card"><p class="tag">'+esc(famLabel(c))+'</p><div class="q'+(plain(c.q).length>70?' long':'')+'">'+c.q+'</div><div class="fb ok" style="background:transparent"><h3>Answer</h3><div class="ans">'+c.show+'</div>'+(c.ex?'<div class="small">'+c.ex+'</div>':'')+'</div></div><button class="btn" data-act="next">Got it</button></div>';
+    h=top(title,'quit',(ses.introI+1)+' of '+ses.queue.length)+'<div class="stack"><p class="sub">Read each one. You will be asked them all in a moment.</p><div class="card"><p class="tag">'+esc(famLabel(c))+'</p>'+picHTML(c)+'<div class="q'+(plain(c.q).length>70?' long':'')+'">'+c.q+'</div>'+sayBtn(c)+'<div class="fb ok" style="background:transparent"><h3>Answer</h3><div class="ans">'+c.show+'</div>'+(c.ex?'<div class="small">'+c.ex+'</div>':'')+(c.more?'<div class="small">'+c.more+'</div>':'')+'</div></div><button class="btn" data-act="next">Got it</button></div>';
     return h}
   var it=ses.queue[ses.i];c=it.c;var pct=Math.round(100*ses.i/ses.queue.length);
-  h='<div class="top"><button class="back" data-act="quit" aria-label="Stop">×</button><div class="bar"><i style="width:'+pct+'%"></i></div><span class="chip">'+(ses.i+1)+' of '+ses.queue.length+'</span></div><div class="stack"><div class="card"><p class="tag">'+esc(famLabel(c))+(it.first?'':' · try again')+'</p><div class="q'+(plain(c.q).length>70?' long':'')+'">'+c.q+'</div>';
+  h='<div class="top"><button class="back" data-act="quit" aria-label="Stop">×</button><div class="bar"><i style="width:'+pct+'%"></i></div><span class="chip">'+(ses.i+1)+' of '+ses.queue.length+'</span></div><div class="stack"><div class="card"><p class="tag">'+esc(famLabel(c))+(it.first?'':' · try again')+'</p>'+picHTML(c)+'<div class="q'+(plain(c.q).length>70?' long':'')+'">'+c.q+'</div>'+(c.gap&&!ses.ans?'<p class="center" style="margin-top:12px">'+c.gap+'</p>':'')+(c.hint&&!ses.ans?'<p class="hint">'+esc(c.hint)+'</p>':'')+(c.way&&(c.way!=='word'||ses.ans)?sayBtn(c):'');
   if(c.kind==='num'||c.kind==='frac'){h+=entryHTML(c);if(!ses.ans)h+=padHTML(c.kind)}
+  else if(c.kind==='text')h+=typeHTML(c,it);
   else if(c.kind==='yn'){h+='<div class="yn">'+['yes','no'].map(function(v){var cls='opt';if(ses.ans){if(v===c.a)cls+=' right';else if(v===ses.ans.given)cls+=' wrong'}return '<button class="'+cls+'" data-opt="'+v+'"'+(ses.ans?' disabled':'')+'>'+(v==='yes'?'Yes':'No')+'</button>'}).join('')+'</div>'}
   else{h+='<div class="opts">'+ses.opts.map(function(o,i){var cls='opt';if(ses.ans){if(o===c.a)cls+=' right';else if(i===ses.ans.given)cls+=' wrong'}return '<button class="'+cls+'" data-opt="'+i+'"'+(ses.ans?' disabled':'')+'>'+o+'</button>'}).join('')+'</div>'}
   h+='</div>';
@@ -352,7 +443,7 @@ function viewSession(){
   return h+'</div>'}
 function viewSummary(){
   if(!ses)return viewSubject();
-  var mins=Math.max(1,Math.round((Date.now()-ses.t0)/60000)),c=counts(ses.u,ses.sid),title={review:'Review done',learn:'Learn done',check:'Check-in done'}[ses.mode];
+  var mins=Math.max(1,Math.round((Date.now()-ses.t0)/60000)),c=counts(ses.u,ses.sid,picked(ses.u,ses.sid)),title={review:'Review done',learn:'Learn done',check:'Check-in done'}[ses.mode];
   var h=top(title,'subject')+'<div class="stack"><div class="card center"><div class="big">'+ses.right+'<span style="font-size:28px"> / '+ses.total+'</span></div><p class="sub">right first time · about '+mins+' min</p></div>';
   if(ses.misses.length){h+='<h2>Worth another look</h2><div class="list">'+ses.misses.map(function(m){return '<div><div class="grow">'+m.q+'</div><div><b>'+m.show+'</b></div></div>'}).join('')+'</div>';
     if(ses.mode==='check')h+='<p class="sub">These move to Learn, where each is explained before you try it again.</p>'}
@@ -424,7 +515,11 @@ function parentPeople(){
   return h}
 function parentSettings(){
   var s=S.settings;function sel(id,val,opts){return '<select id="'+id+'" data-set="'+id+'">'+opts.map(function(o){return '<option value="'+o+'"'+(o===val?' selected':'')+'>'+o+'</option>'}).join('')+'</select>'}
-  return '<div class="card stack"><div><label for="learnSize">New cards in one Learn set</label>'+sel('learnSize',s.learnSize,[3,5,8,10])+'</div><div><label for="reviewCap">Most cards in one Review</label>'+sel('reviewCap',s.reviewCap,[15,20,30,40,60])+'</div><div><label for="checkSize">Cards in one Check-in</label>'+sel('checkSize',s.checkSize,[10,20,30])+'</div><div class="row"><button class="btn sm'+(s.seenBefore?'':' ghost')+'" data-act="seen" aria-pressed="'+s.seenBefore+'">'+(s.seenBefore?'Check-in is on':'Check-in is off')+'</button><span class="sub grow">On: cards not yet seen here are asked cold first, and only the ones missed go to Learn. Right for cards already met in Anki. Off: every unseen card is taught first.</span></div></div><div class="card stack"><h3>Change the PIN</h3><div><label for="pin1">New PIN</label><input id="pin1" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div><button class="btn sm" data-act="setpin">Save PIN</button><p class="sub" id="pinmsg"></p></div><p class="sub">Version '+VERSION+'</p>'}
+  return '<div class="card stack"><div><label for="learnSize">New cards in one Learn set</label>'+sel('learnSize',s.learnSize,[3,5,8,10])+'</div><div><label for="reviewCap">Most cards in one Review</label>'+sel('reviewCap',s.reviewCap,[15,20,30,40,60])+'</div><div><label for="checkSize">Cards in one Check-in</label>'+sel('checkSize',s.checkSize,[10,20,30])+'</div><div class="row"><button class="btn sm'+(s.seenBefore?'':' ghost')+'" data-act="seen" aria-pressed="'+s.seenBefore+'">'+(s.seenBefore?'Check-in is on':'Check-in is off')+'</button><span class="sub grow">On: cards not yet seen here are asked cold first, and only the ones missed go to Learn. Right for cards already met in Anki. Off: every unseen card is taught first.</span></div></div><div class="card stack"><h3>Change the PIN</h3><div><label for="pin1">New PIN</label><input id="pin1" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div><button class="btn sm" data-act="setpin">Save PIN</button><p class="sub" id="pinmsg"></p></div>'+credits()+'<p class="sub">Version '+VERSION+'</p>'}
+var LICENCE={'by':['CC BY 2.0','https://creativecommons.org/licenses/by/2.0/'],'by-sa':['CC BY-SA 2.0','https://creativecommons.org/licenses/by-sa/2.0/'],'cc0':['CC0','https://creativecommons.org/publicdomain/zero/1.0/']};
+function credits(){var all=[];Object.keys(PACKS).forEach(function(f){all=all.concat(PACKS[f].credits||[])});if(!all.length)return '';
+  return '<h3>Picture credits</h3><p class="sub">Photographs, made smaller. Every other picture was drawn for these cards.</p><div class="list">'+all.map(function(x){var l=LICENCE[x.license]||[x.license,''];
+    return '<div><div class="grow"><a href="'+esc(x.source)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a>'+(x.creator?'<br><span class="sub">'+esc(x.creator)+'</span>':'')+'</div>'+(l[1]?'<a href="'+l[1]+'" target="_blank" rel="noopener">'+esc(l[0])+'</a>':esc(l[0]))+'</div>'}).join('')+'</div>'}
 function parentBackup(){
   return '<div class="card stack"><h3>Copy a backup</h3><p class="sub">Everything on this device: people, settings and results. Copy it and keep it somewhere safe, or paste it into another device below.</p><textarea id="bk" readonly>'+esc(JSON.stringify(S))+'</textarea><button class="btn sm" data-act="copybk">Copy</button><p class="sub" id="bkmsg"></p></div><div class="card stack"><h3>Restore from a backup</h3><p class="sub">This replaces everything on this device with the backup you paste.</p><textarea id="rs" placeholder="Paste a backup here"></textarea><button class="btn sm danger" data-act="restore">'+(parent.armed==='restore'?'Tap again to replace everything':'Restore')+'</button><p class="sub" id="rsmsg"></p></div>'}
 
@@ -506,7 +601,7 @@ async function pullCards(t){
     var j=await blob(sha);if(!Array.isArray(j.cards))throw SyncError('A card file could not be read: '+f,0);got[f]=j}
   /* everything has arrived whole: keep it, the list last */
   var names=Object.keys(got);
-  for(i=0;i<names.length;i++){await storePut(names[i],got[names[i]]);PACKS[names[i]]=got[names[i]];M.shas['cards/'+names[i]]=t['cards/'+names[i]]}
+  for(i=0;i<names.length;i++){await storePut(names[i],got[names[i]]);setPack(names[i],got[names[i]]);M.shas['cards/'+names[i]]=t['cards/'+names[i]]}
   if(feed!==FEED){await storePut('packs.json',feed);FEED=feed;M.shas['cards/packs.json']=ps}
   packError='';saveM();applyFeed()}
 
@@ -566,7 +661,7 @@ async function connect(){
   render();await syncNow(true)}
 function parentSync(){
   if(!M.on)return '<div class="card stack"><h3>Turn on sync</h3><p class="sub">Cards download to this device and results upload after each session. The app then works with or without internet.</p><div><label for="srepo">Private store</label><input id="srepo" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" value="'+esc(M.repo||defaultRepo())+'"></div><div><label for="skey">Key</label><input id="skey" type="password" autocomplete="off"></div><button class="btn" data-act="synctest">Test</button><p class="sub" id="smsg" role="status"></p></div>';
-  var n=0;Object.keys(PACKS).forEach(function(f){n+=PACKS[f].cards.length});
+  var n=0;Object.keys(PACKS).forEach(function(f){n+=PACKS[f].all.length});
   var head=syncing?'Syncing…':(M.err?'Not synced':(M.pending?M.pending+(M.pending===1?' answer':' answers')+' waiting to sync':'✓ All answers synced'));
   return '<div class="card stack"><h3 id="sstate">'+head+'</h3>'+(M.err&&!syncing?'<p class="note">'+esc(M.err)+(M.pending?' '+M.pending+(M.pending===1?' answer is':' answers are')+' safe on this device.':'')+'</p>':'')+'<p class="sub">'+(M.last?'Last synced '+ago(M.last)+'. ':'')+n+' cards on this device.</p><button class="btn sm" data-act="syncnow"'+(syncing?' disabled':'')+'>Sync now</button></div><div class="card stack"><h3>Change the key or turn sync off</h3><p class="sub">Connected to '+esc(M.repo)+'. Turning sync off removes the key from this device and keeps the cards and results. You can then paste a new key.</p><button class="btn sm danger" data-act="syncoff">'+(parent.armed==='syncoff'?'Tap again to turn off':'Turn off sync')+'</button></div>'}
 window.addEventListener('online',function(){if(M.on)syncNow()});
@@ -576,7 +671,9 @@ setInterval(function(){if(M.on&&(M.pending||M.err)&&!busy()&&document.visibility
 /* ---------- render and events ---------- */
 function render(){
   var f={who:viewWho,subjects:viewSubjects,subject:viewSubject,session:viewSession,summary:viewSummary,speedpick:viewSpeedPick,speed:viewSpeed,speeddone:viewSpeedDone,parent:viewParent}[V.name]||viewWho;
-  app.innerHTML=f()}
+  app.innerHTML=f();
+  var box=document.getElementById('ans');if(box){box.focus();box.setSelectionRange(box.value.length,box.value.length)}}
+function submitTyped(){var b=document.getElementById('ans');if(!b||!ses||ses.ans)return;if(!b.value.trim()){b.focus();return}submit(b.value.trim())}
 function key(k,target){
   var o=target==='speed'?sp:ses;if(!o)return;if(target!=='speed'&&ses.ans)return;var b=o.buf;
   if(k==='enter'){if(!b)return;if(target==='speed')submitSpeed();else submit(b);return}
@@ -589,6 +686,7 @@ function key(k,target){
 function msg(id,t){var e=document.getElementById(id);if(e)e.textContent=t}
 app.addEventListener('click',function(e){
   var kb=e.target.closest('[data-key]');if(kb){key(kb.dataset.key,V.name==='speed'?'speed':'ses');return}
+  var ins=e.target.closest('[data-ins]');if(ins){var bx=document.getElementById('ans');if(bx){bx.setRangeText(ins.dataset.ins,bx.selectionStart,bx.selectionEnd,'end');bx.focus()}return}
   var ob=e.target.closest('[data-opt]');if(ob&&ses&&!ses.ans){var c=ses.queue[ses.i].c;if(c.kind==='yn')submit(ob.dataset.opt);else{var i=+ob.dataset.opt;submit(ses.opts[i]);if(ses&&ses.ans){ses.ans.given=i;render()}}return}
   var b=e.target.closest('[data-act]');if(!b||b.disabled)return;var a=b.dataset.act,id=b.dataset.id;
   if(a!=='deluser'&&a!=='restore'&&a!=='syncoff')parent.armed='';
@@ -598,6 +696,10 @@ app.addEventListener('click',function(e){
   else if(a==='subject')go('subject',{u:V.u,sid:id||V.sid})
   else if(a==='start')startSession(b.dataset.mode)
   else if(a==='next')next()
+  else if(a==='typed')submitTyped()
+  else if(a==='dunno')submit('')
+  else if(a==='say'){if(ses){var sc=ses.queue[ses.phase==='intro'?ses.introI:ses.i].c;say(sc.say,sc.lang)}}
+  else if(a==='list'){listPick[V.u+'/'+V.sid]=id;render()}
   else if(a==='quit'){ses=null;go('subject',{u:V.u,sid:V.sid});syncSoon()}
   else if(a==='speedpick'){sp=null;go('speedpick',{u:V.u,sid:V.sid});syncSoon()}
   else if(a==='speed')startSpeed(id)
@@ -622,12 +724,14 @@ app.addEventListener('click',function(e){
 });
 app.addEventListener('change',function(e){var s=e.target.closest('[data-set]');if(s){S.settings[s.dataset.set]=+s.value;save()}});
 document.addEventListener('keydown',function(e){
+  if(e.target&&e.target.id==='ans'){if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submitTyped()}return}
   if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
   var inSes=V.name==='session'&&ses,inSp=V.name==='speed'&&sp;if(!inSes&&!inSp)return;
   if(inSes&&(ses.ans||ses.phase==='intro')){if(e.key==='Enter'){e.preventDefault();next()}return}
   var c=inSes?ses.queue[ses.i].c:null,t=inSp?'speed':'ses';
   if(inSes&&c.kind==='choice'){if(/^[1-4]$/.test(e.key)){var b=app.querySelector('[data-opt="'+(+e.key-1)+'"]');if(b)b.click()}return}
   if(inSes&&c.kind==='yn'){var k=e.key.toLowerCase();if(k==='y'||k==='n'){var bb=app.querySelector('[data-opt="'+(k==='y'?'yes':'no')+'"]');if(bb)bb.click()}return}
+  if(inSes&&c.kind==='text')return;
   if(/^\d$/.test(e.key))key(e.key,t);
   else if(e.key==='Backspace'){e.preventDefault();key('⌫',t)}
   else if(e.key==='Enter'){e.preventDefault();key('enter',t)}
@@ -644,7 +748,7 @@ async function loadCards(){
   if(!feed||!feed.people){if(M.on)M.shas={};return}
   FEED=feed;var files=feedFiles(feed);
   for(var i=0;i<files.length;i++){var j=null;try{j=await get(files[i])}catch(e){}
-    if(j&&j.cards)PACKS[files[i]]=j;
+    if(j&&j.cards)setPack(files[i],j);
     else{delete M.shas['cards/'+files[i]];packError='Some cards could not be loaded. Connect to the internet and open the app again.'}}}
 async function boot(){
   try{localStorage.setItem(KEY+'.t','1');localStorage.removeItem(KEY+'.t')}catch(e){memoryOnly=true}
