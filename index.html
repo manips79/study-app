@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Study app</title>
+<meta name="claude:search" content="A practice app for school subjects. A learner picks a profile and a subject, learns new cards once, then keys in each answer on a number keypad or picks from four choices and is told at once whether it was right. Cards come back at growing intervals, with timed mental-maths speed rounds and a parent page behind a PIN. A spaced repetition flashcard trainer, similar in purpose to Anki.">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Practice">
+<style>
+@font-face{font-family:"Fredoka";font-weight:500;font-display:swap;src:url(fonts/fredoka-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Fredoka";font-weight:600;font-display:swap;src:url(fonts/fredoka-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Lexend";font-weight:400;font-display:swap;src:url(fonts/lexend-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Lexend";font-weight:600;font-display:swap;src:url(fonts/lexend-latin-600-normal.woff2) format("woff2")}
+/* Layout idea: one calm column, one job per screen, thumb-sized controls. An exercise book with a scoreboard. */
+:root{
+  --paper:#f2f4fa; --panel:#ffffff; --ink:#16223d; --muted:#57647f; --line:#d3d9e8; --key:#e8ecf6;
+  --accent:#2750d0; --accent-ink:#ffffff; --good:#0f7a57; --good-bg:#dcf4ea; --bad:#b93520; --bad-bg:#fde5e0; --hold:#8a5a00; --hold-bg:#fdf0cf;
+  --display:"Fredoka","Trebuchet MS",system-ui,sans-serif; --body:"Lexend",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#0f141e; --panel:#19202e; --ink:#e8ecf7; --muted:#9aa6c1; --line:#2e3850; --key:#242d40;
+  --accent:#86a2ff; --accent-ink:#0b1022; --good:#5ad3a6; --good-bg:#12362b; --bad:#ff927f; --bad-bg:#40211c; --hold:#f0c463; --hold-bg:#3a2e12;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0f141e; --panel:#19202e; --ink:#e8ecf7; --muted:#9aa6c1; --line:#2e3850; --key:#242d40;
+  --accent:#86a2ff; --accent-ink:#0b1022; --good:#5ad3a6; --good-bg:#12362b; --bad:#ff927f; --bad-bg:#40211c; --hold:#f0c463; --hold-bg:#3a2e12;
+  color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:18px/1.45 var(--body);-webkit-text-size-adjust:100%;overflow-x:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{max-width:760px;margin:0 auto;padding:14px 16px 40px;min-height:100%}
+h1,h2,h3{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance;line-height:1.15}
+h1{font-size:30px}h2{font-size:22px}h3{font-size:18px}
+p{margin:0}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:16px;min-height:48px}
+.top h1{flex:1}
+.back{border:1px solid var(--line);background:var(--panel);border-radius:12px;min-width:48px;min-height:48px;font-size:22px;line-height:1}
+.chip{font-size:14px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:var(--panel);white-space:nowrap}
+.sub{color:var(--muted);font-size:16px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.tile{display:flex;flex-direction:column;gap:6px;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:18px;padding:18px;min-height:104px}
+.tile b{font-family:var(--display);font-weight:600;font-size:24px}
+.tile small{color:var(--muted);font-size:15px}
+.tile.soon{opacity:.62}
+.mode{display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:14px;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:18px;padding:16px 18px;min-height:88px;width:100%}
+.mode .n{font-family:var(--display);font-weight:600;font-size:30px;text-align:center;font-variant-numeric:tabular-nums;border-radius:14px;background:var(--key);padding:8px 0}
+.mode b{font-family:var(--display);font-weight:600;font-size:21px;display:block}
+.mode small{color:var(--muted);font-size:15px;display:block}
+.mode .go{font-size:24px;color:var(--muted)}
+.mode.main{border-color:var(--accent);border-width:2px}
+.mode.main .n{background:var(--accent);color:var(--accent-ink)}
+.mode[disabled]{opacity:.5;cursor:default}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{flex:1 1 120px;border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:var(--panel)}
+.stat b{display:block;font-family:var(--display);font-size:24px;font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:14px}
+.note{border-radius:12px;padding:10px 14px;background:var(--hold-bg);color:var(--hold);font-size:15px}
+.bar{height:10px;border-radius:999px;background:var(--key);overflow:hidden;flex:1}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:999px;transition:width .25s}
+.card{border:1px solid var(--line);background:var(--panel);border-radius:20px;padding:22px 20px}
+.q{font-size:26px;line-height:1.35;text-align:center;overflow-wrap:anywhere}
+.q.long{font-size:21px;text-align:left}
+.tag{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;text-align:center;margin-bottom:10px}
+.mx{white-space:nowrap}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 .14em;font-size:.86em;line-height:1.08}
+.fn{border-bottom:2px solid currentColor;padding:0 .22em .04em}.fd{padding:.04em .22em 0}
+.sq .rad{border-top:2px solid currentColor;padding:0 .12em;margin-left:.02em}
+.ol{text-decoration:overline}
+.small{display:block;margin-top:6px;font-size:.88em;color:var(--muted)}
+.entry{display:flex;align-items:baseline;justify-content:center;gap:8px;margin:18px auto 14px;min-height:64px;border-bottom:3px solid var(--ink);max-width:340px;padding:0 8px 4px;font-family:var(--display);font-size:42px;font-variant-numeric:tabular-nums}
+.entry .u{font-size:22px;color:var(--muted)}
+.entry .ph{color:var(--line)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:380px;margin:0 auto}
+.pad button{min-height:64px;border-radius:16px;border:1px solid var(--line);background:var(--key);font-family:var(--display);font-size:28px;font-variant-numeric:tabular-nums}
+.pad button:active{transform:scale(.97)}
+.pad .enter{grid-column:1/-1;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-size:22px}
+.pad .enter[disabled]{opacity:.45}
+.opts{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.opt{text-align:left;border:2px solid var(--line);background:var(--panel);border-radius:16px;padding:14px 16px;min-height:60px;font-size:19px;line-height:1.35;overflow-wrap:anywhere}
+.opt.right{border-color:var(--good);background:var(--good-bg)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-bg)}
+.yn{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.yn .opt{text-align:center;font-family:var(--display);font-size:26px;min-height:84px}
+.fb{border-radius:18px;padding:16px 18px;margin-top:16px}
+.fb.ok{background:var(--good-bg);border:2px solid var(--good)}
+.fb.no{background:var(--bad-bg);border:2px solid var(--bad)}
+.fb h3{font-size:22px;margin-bottom:6px}
+.fb.ok h3{color:var(--good)}.fb.no h3{color:var(--bad)}
+.fb .ans{font-size:22px;margin:4px 0;overflow-wrap:anywhere}
+.btn{border:2px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:16px;min-height:58px;padding:0 22px;font-family:var(--display);font-size:21px;width:100%}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.sm{min-height:46px;font-size:17px;width:auto;padding:0 16px}
+.btn.danger{border-color:var(--bad);background:transparent;color:var(--bad)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.list{border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+.list>div{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.list>div:first-child{border-top:0}
+.list .grow{flex:1 1 200px}
+.tabs{display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:14px}
+.tabs button{border:0;background:none;padding:12px 14px;min-height:48px;color:var(--muted);border-bottom:3px solid transparent;font-family:var(--display);font-size:18px;white-space:nowrap}
+.tabs button[aria-current]{color:var(--ink);border-color:var(--accent)}
+input[type=text],input[type=password],textarea,select{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:10px 12px;min-height:48px;width:100%}
+textarea{min-height:130px;font-size:13px;font-family:ui-monospace,Menlo,monospace}
+label{font-size:15px;color:var(--muted);display:block;margin-bottom:4px}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{text-align:left;padding:8px 10px;border-top:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:400;font-size:14px;border-top:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.big{font-family:var(--display);font-size:64px;line-height:1;font-variant-numeric:tabular-nums}
+.center{text-align:center}
+.flash-ok{animation:fo .5s}.flash-no{animation:fn .5s}
+@keyframes fo{0%{background:var(--good-bg)}100%{background:var(--panel)}}
+@keyframes fn{0%{background:var(--bad-bg)}100%{background:var(--panel)}}
+.boot{padding:40px 0;color:var(--muted);text-align:center}
+</style>
+</head>
+<body>
+<div id="app"><p class="boot">Getting the cards ready…</p></div>
+<script>
+(function(){
+'use strict';
+var KEY='studyapp.v1', VERSION='1.3 (1 Jan 2027)';
+var app=document.getElementById('app');
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function pad2(n){return String(n).padStart(2,'0')}
+function dstr(d){return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())}
+function today(){return dstr(new Date())}
+function addDays(s,n){var p=s.split('-').map(Number);return dstr(new Date(p[0],p[1]-1,p[2]+n))}
+function rnd(n){return Math.floor(Math.random()*n)}
+function R(a,b){return a+rnd(b-a+1)}
+function pick(a){return a[rnd(a.length)]}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=rnd(i+1),t=a[i];a[i]=a[j];a[j]=t}return a}
+function plain(h){var d=document.createElement('div');d.innerHTML=h;return d.textContent||''}
+function secs(ms){return (ms/1000).toFixed(ms<10000?1:0)+' s'}
+
+/* ---------- subjects ---------- */
+var CATALOGUE={
+  maths:{name:'Maths',packs:['maths-facts.json'],speed:true},
+  english:{name:'English vocabulary',packs:[],soon:true},
+  french:{name:'French',packs:[],soon:true},
+  music:{name:'Music theory',packs:[],soon:true}
+};
+/* FEED is packs.json, written by tools/refresh_packs.py from sources.json. It says which person
+   gets which card packs, so each person's cards come from their own linked folder. Without
+   packs.json the app falls back to the catalogue's packs for everyone. */
+var PACKS={}, packError='', FEED=null;
+function subjName(sid){return CATALOGUE[sid]?CATALOGUE[sid].name:(FEED&&FEED.names&&FEED.names[sid]?FEED.names[sid]:(S.custom[sid]?S.custom[sid].name:sid))}
+function feedPerson(uid){return FEED&&FEED.people[uid]?FEED.people[uid]:null}
+function feedSub(uid,sid){if(!FEED)return null;var p=FEED.people[uid]||FEED.people[FEED.unlinked_people_use]||{};return (p.subjects||{})[sid]||{}}
+function packsFor(uid,sid){var f=feedSub(uid,sid);if(f)return f.packs||[];var c=CATALOGUE[sid];return c?c.packs:[]}
+function speedOn(uid,sid){var f=feedSub(uid,sid);if(f)return !!f.speed;return !!(CATALOGUE[sid]&&CATALOGUE[sid].speed)}
+function cardsFor(uid,sid){var out=[];packsFor(uid,sid).forEach(function(f){if(PACKS[f])out=out.concat(PACKS[f].cards)});return out}
+function allSubjects(){var ids=Object.keys(CATALOGUE);if(FEED&&FEED.names)Object.keys(FEED.names).forEach(function(k){if(ids.indexOf(k)<0)ids.push(k)});return ids.concat(Object.keys(S.custom))}
+function feedNote(u){if(!FEED)return 'Cards: the standard packs.';var fp=FEED.people[u.id];if(fp)return 'Cards: their own set.';var d=FEED.people[FEED.unlinked_people_use];return d?'No set of their own: uses '+esc(d.name)+'’s cards.':'No set of their own: no cards.'}
+
+/* ---------- storage ---------- */
+var memoryOnly=false;
+function fresh(){return {v:1,users:[],custom:{},feedSeen:{},
+  settings:{learnSize:5,reviewCap:30,checkSize:20,seenBefore:true,pin:''},prog:{}}}
+function load(){try{var t=localStorage.getItem(KEY);if(t){var o=JSON.parse(t);if(o&&o.v===1&&o.users)return o}}catch(e){memoryOnly=true}return fresh()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){memoryOnly=true}}
+var S=load();
+function P(u,sid){var a=S.prog[u]||(S.prog[u]={});return a[sid]||(a[sid]={cards:{},log:[],speed:{},days:{}})}
+function user(id){for(var i=0;i<S.users.length;i++)if(S.users[i].id===id)return S.users[i];return null}
+/* Before 1.2 people were stored under ids taken from their names. Move that progress, once, to the
+   feed's neutral ids. feedSeen lists the old ids in feed order, so the two line up by position. */
+function neutralIds(){
+  if(!FEED||S.ids===2)return false;
+  var ids=Object.keys(FEED.people);
+  Object.keys(S.feedSeen).forEach(function(old,i){var id=ids[i];if(!id||FEED.people[old]||S.feedSeen[id])return;
+    var u=user(old);if(u){u.id=id;u.name=FEED.people[id].name}
+    if(S.prog[old]){S.prog[id]=S.prog[old];delete S.prog[old]}
+    S.feedSeen[id]=S.feedSeen[old];delete S.feedSeen[old]});
+  S.ids=2;return true}
+/* People and subjects that arrive through the feed are added once; a parent's later removal stands. */
+function applyFeed(){
+  var ch=false;if(!S.feedSeen){S.feedSeen={};ch=true}
+  if(neutralIds())ch=true;
+  if(FEED)Object.keys(FEED.people).forEach(function(pid){
+    var fp=FEED.people[pid],subs=fp.subjects||{},seen=S.feedSeen[pid]||(S.feedSeen[pid]=[]);
+    Object.keys(subs).forEach(function(sid){
+      if(!(subs[sid].packs||[]).length||seen.indexOf(sid)>=0)return;
+      seen.push(sid);ch=true;var u=user(pid);
+      if(!u){u={id:pid,name:fp.name||pid,subjects:[]};S.users.push(u)}
+      if(u.subjects.indexOf(sid)<0)u.subjects.push(sid)})});
+  if(ch)save()}
+
+/* ---------- scheduling ---------- */
+function fastLimit(c){return c.kind==='choice'?12000:8000}
+function fuzz(n){return n<4?n:Math.max(1,Math.round(n*(0.9+Math.random()*0.2)))}
+function logAnswer(u,sid,id,ok,ms,mode){var p=P(u,sid),t=today();p.log.push([Date.now(),id,ok?1:0,Math.round(ms),mode]);if(p.log.length>3000)p.log.splice(0,p.log.length-3000);p.days[t]=(p.days[t]||0)+1;addPending()}
+function grade(u,sid,c,ok,ms,mode){
+  var st=P(u,sid).cards,t=today(),x=st[c.id],fast=ms<=fastLimit(c),slow=ms>fastLimit(c)*3,ivl;
+  if(mode==='check'){
+    if(ok){ivl=fast?10:4;st[c.id]={s:'R',ivl:ivl,ease:2.5,due:addDays(t,fuzz(ivl)),reps:1,laps:0,ms:Math.round(ms)}}
+    else st[c.id]={s:'L',ivl:0,ease:2.5,due:t,reps:0,laps:0,ms:Math.round(ms)};
+  }else if(mode==='review'&&x){
+    if(ok){
+      ivl=Math.max(x.ivl+1,Math.round(x.ivl*x.ease));
+      if(fast)x.ease=Math.min(3,x.ease+0.05);
+      if(slow){x.ease=Math.max(1.3,x.ease-0.05);ivl=Math.max(x.ivl+1,Math.round(x.ivl*1.2))}
+      x.ivl=ivl;x.due=addDays(t,fuzz(ivl));x.reps++;
+    }else{x.laps++;x.ease=Math.max(1.3,x.ease-0.2);x.ivl=1;x.due=addDays(t,1)}
+    x.ms=Math.round(ms);
+  }else if(mode==='learn'){
+    st[c.id]={s:'R',ivl:1,ease:ok?2.5:2.3,due:addDays(t,1),reps:1,laps:0,ms:Math.round(ms)};
+  }
+  /* t lets two copies of the same card be merged: the later answer wins. */
+  if(st[c.id])st[c.id].t=Date.now();
+}
+function counts(u,sid){
+  var st=P(u,sid).cards,t=today(),o={due:0,learn:0,unseen:0,known:0,total:0};
+  cardsFor(u,sid).forEach(function(c){var x=st[c.id];o.total++;
+    if(!x){if(S.settings.seenBefore&&!c.teach)o.unseen++;else o.learn++}
+    else if(x.s==='L')o.learn++;
+    else{o.known++;if(x.due<=t)o.due++}});
+  return o}
+function streak(u){var t=today(),n=0,any=function(d){var a=S.prog[u]||{};for(var k in a)if(a[k].days&&a[k].days[d])return true;return false};
+  if(!any(t))t=addDays(t,-1);while(any(t)){n++;t=addDays(t,-1)}return n}
+
+/* ---------- answer checking ---------- */
+function norm(s){return String(s).replace(/[\s,  ]/g,'').replace(/−/g,'-')}
+function check(c,given){
+  var g;
+  if(c.kind==='num'){g=norm(given);if(g===''||g==='-'||g==='.')return {ok:false};return {ok:Math.abs(parseFloat(g)-parseFloat(c.a))<1e-9}}
+  if(c.kind==='frac'){g=norm(given);if(g===c.a)return {ok:true};var m=g.match(/^(-?\d+)\/(\d+)$/),a=c.a.split('/').map(Number);
+    if(m&&+m[2]!==0&&(+m[1])*a[1]===(+m[2])*a[0])return {ok:false,note:'That is the right value. Give it in its simplest form.'};return {ok:false}}
+  return {ok:given===c.a};
+}
+
+/* ---------- speed rounds ---------- */
+function fr(n,d){return '<span class="fr"><span class="fn">'+n+'</span><span class="fd">'+d+'</span></span>'}
+var GEN=[
+ {id:'tables',name:'Times tables to 12',f:function(){var a=R(2,12),b=R(2,12);return {q:a+' × '+b,a:a*b}}},
+ {id:'squares',name:'Squares and square roots',f:function(){var n=R(2,25);return rnd(2)?{q:n+'<sup>2</sup>',a:n*n}:{q:'<span class="sq">√<span class="rad">'+(n*n)+'</span></span>',a:n}}},
+ {id:'halve',name:'Halve, halve twice, double',f:function(){var k=rnd(3),n;if(k===0){n=R(11,499)*2;return {q:'Halve '+n,a:n/2}}if(k===1){n=R(6,250)*4;return {q:'Halve twice: '+n,a:n/4}}n=R(13,499);return {q:'Double '+n,a:n*2}}},
+ {id:'addsub',name:'Two-digit add and subtract',f:function(){var a=R(12,99),b=R(12,99);if(rnd(2))return {q:a+' + '+b,a:a+b};return {q:Math.max(a,b)+' − '+Math.min(a,b),a:Math.abs(a-b)}}},
+ {id:'x25',name:'× 5, × 25 and × 50',f:function(){var m=pick([5,25,50]),n=m===5?R(12,98):R(3,48);return {q:n+' × '+m,a:n*m}}},
+ {id:'x11',name:'× 9, × 11 and × 99',f:function(){var m=pick([9,11,99]),n=R(12,m===99?30:89);return {q:n+' × '+m,a:n*m}}},
+ {id:'div',name:'÷ 4, ÷ 5 and ÷ 25',f:function(){var m=pick([4,5,25]),ans=m===25?R(3,40):R(11,99);return {q:(ans*m)+' ÷ '+m,a:ans}}},
+ {id:'fracof',name:'Fraction of an amount',f:function(){var d=pick([2,3,4,5,6,8,10]),n=R(1,d-1),k=R(2,12);return {q:fr(n,d)+' of '+(d*k),a:n*k}}},
+ {id:'pct',name:'Percentage of an amount',f:function(){var p=pick([10,5,20,25,50,1,15,30,75]),b;if(p===25||p===75)b=R(1,30)*4;else if(p===1)b=R(1,9)*100;else if(p===5||p===15)b=R(1,25)*20;else b=R(1,40)*10;return {q:p+'% of '+b,a:p*b/100}}},
+ {id:'near',name:'One up, one down and × 15',f:function(){var n;if(rnd(2)){n=pick([10,20,30,40,50,15,25,12,11,13]);return {q:(n-1)+' × '+(n+1),a:n*n-1}}n=R(2,30)*2;return {q:n+' × 15',a:n*15}}},
+ {id:'mixed',name:'Grand Prix: everything mixed',f:function(){return pick(GEN.slice(0,10)).f()}}
+];
+function gen(id){for(var i=0;i<GEN.length;i++)if(GEN[i].id===id)return GEN[i];return GEN[0]}
+var SPEED_N=10;
+
+/* ---------- app state ---------- */
+var V={name:'who'}, ses=null, sp=null, parent={tab:'progress',unlocked:false,u:null,armed:''};
+function go(name,o){V=o||{};V.name=name;render();window.scrollTo(0,0)}
+
+/* ---------- views ---------- */
+function top(title,back,chip){return '<div class="top">'+(back?'<button class="back" data-act="'+back+'" aria-label="Back">←</button>':'')+'<h1>'+esc(title)+'</h1>'+(chip?'<span class="chip">'+esc(chip)+'</span>':'')+'</div>'}
+function warn(){var h='';if(memoryOnly)h+='<p class="note">This device is not saving progress between visits. Results from this session will be lost when the page closes.</p>';if(packError)h+='<p class="note">'+esc(packError)+'</p>';return h+syncWarn()}
+
+function viewWho(){
+  var h=top('Who is practising?')+'<div class="stack">'+warn();
+  if(!S.users.length)h+='<div class="card stack"><h2>No cards on this device yet</h2><p class="sub">A parent turns on sync once, and the cards download. Tap Parent, choose a PIN, then open Sync.</p></div>';
+  h+='<div class="tiles">';
+  S.users.forEach(function(u){var due=0;u.subjects.forEach(function(s){due+=counts(u.id,s).due});var k=streak(u.id);
+    h+='<button class="tile" data-act="user" data-id="'+esc(u.id)+'"><b>'+esc(u.name)+'</b><small>'+(due?due+' to review today':'Nothing due yet')+(k>1?' · '+k+' days in a row':'')+'</small></button>'});
+  h+='</div><div class="row" style="justify-content:flex-end"><button class="btn ghost sm" data-act="parent">Parent</button></div></div>';
+  return h}
+
+function viewSubjects(){
+  var u=user(V.u);if(!u)return viewWho();
+  var h=top(u.name,'who')+'<div class="stack"><p class="sub">Pick a subject.</p><div class="tiles">';
+  u.subjects.forEach(function(s){var c=counts(u.id,s),has=c.total>0||speedOn(u.id,s);
+    h+='<button class="tile'+(has?'':' soon')+'" data-act="subject" data-id="'+esc(s)+'"><b>'+esc(subjName(s))+'</b><small>'+(has?(c.due+' to review · '+c.known+' of '+c.total+' known'):'No cards yet')+'</small></button>'});
+  h+='</div></div>';return h}
+
+function viewSubject(){
+  var u=user(V.u),sid=V.sid,c=counts(V.u,sid),p=P(V.u,sid),spd=speedOn(V.u,sid);
+  var h=top(subjName(sid),'subjects',u.name)+'<div class="stack">'+warn();
+  if(!c.total&&!spd){h+='<div class="card"><h2>No cards yet</h2><p class="sub" style="margin-top:8px">'+(feedPerson(V.u)?'Cards for this subject have not been built yet.':'Cards for this subject have not been added. They are on the plan.')+'</p></div></div>';return h}
+  var main=c.due?'review':(c.learn?'learn':(c.unseen?'check':''));
+  function mode(act,n,title,sub){return '<button class="mode'+(main===act?' main':'')+'" data-act="start" data-mode="'+act+'"'+(n?'':' disabled')+'><span class="n">'+n+'</span><span><b>'+title+'</b><small>'+sub+'</small></span><span class="go">›</span></button>'}
+  if(c.total){
+    h+=mode('review',c.due,'Review',c.due?'Cards that are due back today. Key in every answer.':'Nothing is due back today.');
+    h+=mode('learn',c.learn,'Learn',c.learn?'New cards, explained once, then you try them. '+Math.min(c.learn,S.settings.learnSize)+' at a time.':'No new cards are waiting.');
+    if(S.settings.seenBefore)h+=mode('check',c.unseen,'Check-in',c.unseen?'Cards you have met before. Show what you already know, '+Math.min(c.unseen,S.settings.checkSize)+' at a time.':'Every card has been checked.');
+  }
+  if(spd)h+='<button class="mode" data-act="speedpick"><span class="n">⏱</span><span><b>Speed round</b><small>Ten mental-maths questions against the clock.</small></span><span class="go">›</span></button>';
+  var k=streak(V.u),td=p.days[today()]||0;
+  h+='<div class="stats"><div class="stat"><b>'+td+'</b><span>answers today</span></div><div class="stat"><b>'+k+'</b><span>days in a row</span></div><div class="stat"><b>'+c.known+'</b><span>of '+c.total+' cards known</span></div></div></div>';
+  return h}
+
+/* ---------- sessions ---------- */
+function startSession(mode){
+  var u=V.u,sid=V.sid,st=P(u,sid).cards,t=today(),all=cardsFor(u,sid),list=[];
+  if(mode==='review'){list=all.filter(function(c){var x=st[c.id];return x&&x.s==='R'&&x.due<=t});list.sort(function(a,b){return st[a.id].due<st[b.id].due?-1:1});list=shuffle(list.slice(0,S.settings.reviewCap))}
+  else if(mode==='check'){list=interleave(all.filter(function(c){return !st[c.id]&&!c.teach})).slice(0,S.settings.checkSize)}
+  else{list=all.filter(function(c){var x=st[c.id];return (x&&x.s==='L')||(!x&&(c.teach||!S.settings.seenBefore))}).slice(0,S.settings.learnSize)}
+  if(!list.length)return;
+  ses={mode:mode,u:u,sid:sid,queue:list.map(function(c){return {c:c,first:true,asks:0}}),i:0,right:0,total:list.length,misses:[],t0:Date.now(),
+       phase:mode==='learn'?'intro':'quiz',introI:0,ans:null,buf:'',opts:null,qt:0};
+  if(ses.phase==='quiz')prepare();
+  go('session',{u:u,sid:sid})}
+function interleave(list){var groups={},order=[],out=[],more=true;list.forEach(function(c){var k=c.top||'x';if(!groups[k]){groups[k]=[];order.push(k)}groups[k].push(c)});
+  while(more){more=false;order.forEach(function(k){if(groups[k].length){out.push(groups[k].shift());more=true}})}return out}
+function prepare(){var it=ses.queue[ses.i];ses.ans=null;ses.buf='';ses.qt=Date.now();ses.opts=null;
+  if(it&&it.c.kind==='choice'){var wrong=shuffle(it.c.pool||[]).slice(0,3);ses.opts=shuffle([it.c.a].concat(wrong))}}
+function submit(given){
+  if(!ses||ses.ans)return;var it=ses.queue[ses.i],c=it.c,ms=Date.now()-ses.qt,r=check(c,given);
+  it.asks++;ses.ans={ok:r.ok,given:given,note:r.note||'',ms:ms};
+  logAnswer(ses.u,ses.sid,c.id,r.ok,ms,ses.mode.charAt(0));
+  if(it.first){if(r.ok)ses.right++;else ses.misses.push(c);if(ses.mode!=='learn')grade(ses.u,ses.sid,c,r.ok,ms,ses.mode);else it.firstOk=r.ok}
+  if(!r.ok&&it.asks<3&&ses.mode!=='check')ses.queue.push({c:c,first:false,asks:it.asks,firstOk:false});
+  else if(ses.mode==='learn')grade(ses.u,ses.sid,c,it.first?r.ok:false,ms,'learn');
+  save();render()}
+function next(){if(!ses)return;if(ses.phase==='intro'){ses.introI++;if(ses.introI>=ses.queue.length){ses.phase='quiz';ses.queue=shuffle(ses.queue);ses.i=0;prepare()}render();window.scrollTo(0,0);return}
+  ses.i++;if(ses.i>=ses.queue.length){go('summary',{u:ses.u,sid:ses.sid});syncSoon();return}prepare();render();window.scrollTo(0,0)}
+
+function famLabel(c){return (c.fam||'').split('::').map(function(w){return w==='AoPS'?w:w.replace(/([A-Z]+)([A-Z][a-z])/g,'$1 $2').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/([A-Za-z])(\d)/g,'$1 $2').replace(/(\d)([A-Za-z])/g,'$1 $2')}).join(' · ')}
+function entryHTML(c){var b=ses.buf;return '<div class="entry" aria-live="polite">'+(c.pre?'<span class="u">'+esc(c.pre)+'</span>':'')+(b?'<span>'+esc(b.replace('-','−'))+'</span>':'<span class="ph">?</span>')+(c.unit?'<span class="u">'+esc(c.unit)+'</span>':'')+'</div>'}
+function padHTML(kind){var k=['7','8','9','4','5','6','1','2','3',kind==='frac'?'/':'±','0',kind==='frac'?'⌫':'.'],h='<div class="pad">';
+  k.forEach(function(x){h+='<button data-key="'+x+'">'+x+'</button>'});
+  if(kind!=='frac')h+='<button data-key="⌫" style="grid-column:1/2">⌫</button><button class="enter" data-key="enter" style="grid-column:2/4"'+(ses&&ses.buf||sp&&sp.buf?'':' disabled')+'>Check</button>';
+  else h+='<button class="enter" data-key="enter"'+(ses&&ses.buf?'':' disabled')+'>Check</button>';
+  return h+'</div>'}
+function viewSession(){
+  if(!ses)return viewSubject();
+  var title={review:'Review',learn:'Learn',check:'Check-in'}[ses.mode],h,c;
+  if(ses.phase==='intro'){
+    c=ses.queue[ses.introI].c;
+    h=top(title,'quit',(ses.introI+1)+' of '+ses.queue.length)+'<div class="stack"><p class="sub">Read each one. You will be asked them all in a moment.</p><div class="card"><p class="tag">'+esc(famLabel(c))+'</p><div class="q'+(plain(c.q).length>70?' long':'')+'">'+c.q+'</div><div class="fb ok" style="background:transparent"><h3>Answer</h3><div class="ans">'+c.show+'</div>'+(c.ex?'<div class="small">'+c.ex+'</div>':'')+'</div></div><button class="btn" data-act="next">Got it</button></div>';
+    return h}
+  var it=ses.queue[ses.i];c=it.c;var pct=Math.round(100*ses.i/ses.queue.length);
+  h='<div class="top"><button class="back" data-act="quit" aria-label="Stop">×</button><div class="bar"><i style="width:'+pct+'%"></i></div><span class="chip">'+(ses.i+1)+' of '+ses.queue.length+'</span></div><div class="stack"><div class="card"><p class="tag">'+esc(famLabel(c))+(it.first?'':' · try again')+'</p><div class="q'+(plain(c.q).length>70?' long':'')+'">'+c.q+'</div>';
+  if(c.kind==='num'||c.kind==='frac'){h+=entryHTML(c);if(!ses.ans)h+=padHTML(c.kind)}
+  else if(c.kind==='yn'){h+='<div class="yn">'+['yes','no'].map(function(v){var cls='opt';if(ses.ans){if(v===c.a)cls+=' right';else if(v===ses.ans.given)cls+=' wrong'}return '<button class="'+cls+'" data-opt="'+v+'"'+(ses.ans?' disabled':'')+'>'+(v==='yes'?'Yes':'No')+'</button>'}).join('')+'</div>'}
+  else{h+='<div class="opts">'+ses.opts.map(function(o,i){var cls='opt';if(ses.ans){if(o===c.a)cls+=' right';else if(i===ses.ans.given)cls+=' wrong'}return '<button class="'+cls+'" data-opt="'+i+'"'+(ses.ans?' disabled':'')+'>'+o+'</button>'}).join('')+'</div>'}
+  h+='</div>';
+  if(ses.ans){var a=ses.ans;
+    h+='<div class="fb '+(a.ok?'ok':'no')+'" role="status"><h3>'+(a.ok?'Correct':'Not quite')+(a.ok?' · '+secs(a.ms):'')+'</h3>'+(a.ok?'':'<div>The answer is</div><div class="ans">'+c.show+'</div>')+(a.note?'<div>'+esc(a.note)+'</div>':'')+(c.ex?'<div class="small">'+c.ex+'</div>':'')+'</div><button class="btn" data-act="next">'+(ses.i+1>=ses.queue.length?'Finish':'Next')+'</button>'}
+  return h+'</div>'}
+function viewSummary(){
+  if(!ses)return viewSubject();
+  var mins=Math.max(1,Math.round((Date.now()-ses.t0)/60000)),c=counts(ses.u,ses.sid),title={review:'Review done',learn:'Learn done',check:'Check-in done'}[ses.mode];
+  var h=top(title,'subject')+'<div class="stack"><div class="card center"><div class="big">'+ses.right+'<span style="font-size:28px"> / '+ses.total+'</span></div><p class="sub">right first time · about '+mins+' min</p></div>';
+  if(ses.misses.length){h+='<h2>Worth another look</h2><div class="list">'+ses.misses.map(function(m){return '<div><div class="grow">'+m.q+'</div><div><b>'+m.show+'</b></div></div>'}).join('')+'</div>';
+    if(ses.mode==='check')h+='<p class="sub">These move to Learn, where each is explained before you try it again.</p>'}
+  var nextMode=c.due?'review':(c.learn?'learn':(c.unseen?'check':''));
+  if(nextMode)h+='<button class="btn" data-act="start" data-mode="'+nextMode+'">'+({review:'Review '+c.due+' more',learn:'Learn '+Math.min(c.learn,S.settings.learnSize)+' new cards',check:'Check-in: '+Math.min(c.unseen,S.settings.checkSize)+' more'}[nextMode])+'</button>';
+  h+='<button class="btn ghost" data-act="subject">Back to '+esc(subjName(ses.sid))+'</button></div>';return h}
+
+/* ---------- speed ---------- */
+function viewSpeedPick(){
+  var p=P(V.u,V.sid),h=top('Speed round','subject',user(V.u).name)+'<div class="stack"><p class="sub">Ten questions. Answer on the keypad as fast as you can without slipping.</p><div class="list">';
+  GEN.forEach(function(g){var b=p.speed[g.id]&&p.speed[g.id].best;h+='<div><div class="grow"><b>'+esc(g.name)+'</b><br><span class="sub">'+(b?'Best: '+b.score+' / '+SPEED_N+' in '+secs(b.ms):'Not tried yet')+'</span></div><button class="btn sm" data-act="speed" data-id="'+g.id+'">Start</button></div>'});
+  return h+'</div></div>'}
+function startSpeed(id){sp={id:id,u:V.u,sid:V.sid,n:0,right:0,ms:0,buf:'',cur:null,qt:0,last:null,misses:[]};nextSpeed();go('speed',{u:V.u,sid:V.sid})}
+function nextSpeed(){sp.cur=gen(sp.id).f();sp.buf='';sp.qt=Date.now()}
+function submitSpeed(){
+  if(!sp||!sp.buf)return;var ms=Date.now()-sp.qt,ok=Math.abs(parseFloat(norm(sp.buf))-sp.cur.a)<1e-9;
+  sp.n++;sp.ms+=ms;if(ok)sp.right++;else sp.misses.push({q:sp.cur.q,a:sp.cur.a,g:sp.buf});
+  sp.last={ok:ok,a:sp.cur.a,q:sp.cur.q};
+  var p=P(sp.u,sp.sid),t=today();p.days[t]=(p.days[t]||0)+1;addPending();
+  if(sp.n>=SPEED_N){var rec=p.speed[sp.id]||(p.speed[sp.id]={best:null,hist:[]});rec.hist.push([t,sp.right,sp.ms]);if(rec.hist.length>30)rec.hist.shift();
+    sp.newBest=!rec.best||sp.right>rec.best.score||(sp.right===rec.best.score&&sp.ms<rec.best.ms);if(sp.newBest)rec.best={score:sp.right,ms:sp.ms,date:t};save();go('speeddone',{u:sp.u,sid:sp.sid});syncSoon();return}
+  save();nextSpeed();render()}
+function viewSpeed(){
+  if(!sp)return viewSubject();
+  var h='<div class="top"><button class="back" data-act="speedpick" aria-label="Stop">×</button><div class="bar"><i style="width:'+(100*sp.n/SPEED_N)+'%"></i></div><span class="chip">'+(sp.n+1)+' of '+SPEED_N+'</span></div><div class="stack"><div class="card'+(sp.last?(sp.last.ok?' flash-ok':' flash-no'):'')+'"><div class="q">'+sp.cur.q+'</div><div class="entry">'+(sp.buf?'<span>'+esc(sp.buf.replace('-','−'))+'</span>':'<span class="ph">?</span>')+'</div>'+padHTML('num')+'</div>';
+  if(sp.last&&!sp.last.ok)h+='<p class="note">Last one: '+sp.last.q+' = <b>'+sp.last.a+'</b></p>';
+  return h+'</div>'}
+function viewSpeedDone(){
+  if(!sp)return viewSubject();var g=gen(sp.id),rec=P(sp.u,sp.sid).speed[sp.id];
+  var h=top(g.name,'speedpick')+'<div class="stack"><div class="card center"><div class="big">'+sp.right+'<span style="font-size:28px"> / '+SPEED_N+'</span></div><p class="sub">in '+secs(sp.ms)+' · '+secs(sp.ms/SPEED_N)+' a question</p>'+(sp.newBest?'<p style="margin-top:10px;color:var(--good);font-family:var(--display);font-size:22px">New best</p>':'<p class="sub" style="margin-top:10px">Best so far: '+rec.best.score+' / '+SPEED_N+' in '+secs(rec.best.ms)+'</p>')+'</div>';
+  if(sp.misses.length)h+='<h2>Slips</h2><div class="list">'+sp.misses.map(function(m){return '<div><div class="grow">'+m.q+'</div><div>you put '+esc(m.g)+' · <b>'+m.a+'</b></div></div>'}).join('')+'</div>';
+  return h+'<button class="btn" data-act="speed" data-id="'+sp.id+'">Go again</button><button class="btn ghost" data-act="speedpick">Pick another round</button></div>'}
+
+/* ---------- parent ---------- */
+function viewParent(){
+  var h=top('Parent','who');
+  if(!S.settings.pin)return h+'<div class="stack"><div class="card stack"><h2>Choose a PIN</h2><p class="sub">Four digits. It keeps the settings and results away from small fingers.</p><div><label for="pin1">New PIN</label><input id="pin1" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div><button class="btn" data-act="setpin">Save PIN</button><p class="sub" id="pinmsg"></p></div></div>';
+  if(!parent.unlocked)return h+'<div class="stack"><div class="card stack"><h2>Enter your PIN</h2><div><label for="pin2">PIN</label><input id="pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div><button class="btn" data-act="unlock">Open</button><p class="sub" id="pinmsg"></p></div></div>';
+  var tabs=[['progress','Progress'],['people','People and subjects'],['settings','Settings'],['sync','Sync'],['backup','Backup']];
+  h+='<div class="tabs">'+tabs.map(function(t){return '<button data-act="ptab" data-id="'+t[0]+'"'+(parent.tab===t[0]?' aria-current="page"':'')+'>'+t[1]+'</button>'}).join('')+'</div><div class="stack">';
+  if(parent.tab==='progress')h+=parentProgress();
+  else if(parent.tab==='people')h+=parentPeople();
+  else if(parent.tab==='settings')h+=parentSettings();
+  else if(parent.tab==='sync')h+=parentSync();
+  else h+=parentBackup();
+  return h+'</div>'}
+function parentProgress(){
+  if(!parent.u||!user(parent.u))parent.u=S.users[0]&&S.users[0].id;var u=user(parent.u);if(!u)return '<p class="sub">Add a person first.</p>';
+  var h='<div class="row">'+S.users.map(function(x){return '<button class="btn sm'+(x.id===u.id?'':' ghost')+'" data-act="pu" data-id="'+esc(x.id)+'">'+esc(x.name)+'</button>'}).join('')+'</div>';
+  var wk=Date.now()-7*864e5;
+  u.subjects.forEach(function(sid){var c=counts(u.id,sid),p=P(u.id,sid),n=0,ok=0,miss={},slow=[],byId={};cardsFor(u.id,sid).forEach(function(k){byId[k.id]=k});
+    p.log.forEach(function(l){if(l[0]>=wk){n++;ok+=l[2];if(!l[2])miss[l[1]]=(miss[l[1]]||0)+1}});
+    var days=0;for(var i=0;i<7;i++)if(p.days[addDays(today(),-i)])days++;
+    h+='<h2>'+esc(subjName(sid))+'</h2><div class="stats"><div class="stat"><b>'+(n?Math.round(100*ok/n)+'%':'–')+'</b><span>right, last 7 days</span></div><div class="stat"><b>'+n+'</b><span>cards answered, last 7 days</span></div><div class="stat"><b>'+days+' / 7</b><span>days practised</span></div><div class="stat"><b>'+c.known+'</b><span>known of '+c.total+'</span></div><div class="stat"><b>'+c.due+'</b><span>due today</span></div><div class="stat"><b>'+c.learn+'</b><span>waiting in Learn</span></div></div>';
+    var mk=Object.keys(miss).filter(function(k){return byId[k]}).sort(function(a,b){return miss[b]-miss[a]}).slice(0,8);
+    if(mk.length)h+='<h3>Missed most this week</h3><div class="scroll"><table><thead><tr><th>Card</th><th>Answer</th><th class="num">Misses</th></tr></thead><tbody>'+mk.map(function(k){return '<tr><td>'+byId[k].q+'</td><td>'+byId[k].show+'</td><td class="num">'+miss[k]+'</td></tr>'}).join('')+'</tbody></table></div>';
+    for(var id in p.cards){var x=p.cards[id];if(x.s==='R'&&x.ms&&byId[id])slow.push([x.ms,id])}slow.sort(function(a,b){return b[0]-a[0]});slow=slow.slice(0,6);
+    if(slow.length)h+='<h3>Slowest known cards</h3><div class="scroll"><table><thead><tr><th>Card</th><th class="num">Last time</th></tr></thead><tbody>'+slow.map(function(s){return '<tr><td>'+byId[s[1]].q+'</td><td class="num">'+secs(s[0])+'</td></tr>'}).join('')+'</tbody></table></div>';
+    var sk=Object.keys(p.speed);if(sk.length)h+='<h3>Speed rounds</h3><div class="scroll"><table><thead><tr><th>Round</th><th class="num">Best</th><th class="num">Tries</th></tr></thead><tbody>'+sk.map(function(k){var r=p.speed[k];return '<tr><td>'+esc(gen(k).name)+'</td><td class="num">'+r.best.score+' / '+SPEED_N+' in '+secs(r.best.ms)+'</td><td class="num">'+r.hist.length+'</td></tr>'}).join('')+'</tbody></table></div>';
+    if(!n&&!sk.length)h+='<p class="sub">No answers yet.</p>'});
+  return h}
+function parentPeople(){
+  var h='<h2>People</h2><div class="list">';
+  S.users.forEach(function(u){h+='<div><div class="grow"><b>'+esc(u.name)+'</b><br><span class="sub">'+u.subjects.map(function(x){return esc(subjName(x))}).join(', ')+'<br>'+feedNote(u)+'</span></div>';
+    allSubjects().forEach(function(sid){var on=u.subjects.indexOf(sid)>=0;h+='<button class="btn sm'+(on?'':' ghost')+'" data-act="togsub" data-u="'+esc(u.id)+'" data-id="'+esc(sid)+'" aria-pressed="'+on+'">'+esc(subjName(sid))+'</button>'});
+    h+='<button class="btn sm danger" data-act="deluser" data-id="'+esc(u.id)+'">'+(parent.armed==='del-'+u.id?'Tap again to remove':'Remove')+'</button></div>'});
+  h+='</div><div class="card stack"><h3>Add a person</h3><div><label for="newuser">Name</label><input id="newuser" type="text" maxlength="24" autocomplete="off"></div><button class="btn sm" data-act="adduser">Add person</button></div>';
+  h+='<div class="card stack"><h3>Add a subject</h3><p class="sub">Each person’s cards come from their own set, so two people can both have Maths with different cards. A subject shows “No cards yet” until its cards have been built. You can also name your own.</p><div><label for="newsub">Subject name</label><input id="newsub" type="text" maxlength="30" autocomplete="off"></div><button class="btn sm" data-act="addsub">Add subject</button></div>';
+  return h}
+function parentSettings(){
+  var s=S.settings;function sel(id,val,opts){return '<select id="'+id+'" data-set="'+id+'">'+opts.map(function(o){return '<option value="'+o+'"'+(o===val?' selected':'')+'>'+o+'</option>'}).join('')+'</select>'}
+  return '<div class="card stack"><div><label for="learnSize">New cards in one Learn set</label>'+sel('learnSize',s.learnSize,[3,5,8,10])+'</div><div><label for="reviewCap">Most cards in one Review</label>'+sel('reviewCap',s.reviewCap,[15,20,30,40,60])+'</div><div><label for="checkSize">Cards in one Check-in</label>'+sel('checkSize',s.checkSize,[10,20,30])+'</div><div class="row"><button class="btn sm'+(s.seenBefore?'':' ghost')+'" data-act="seen" aria-pressed="'+s.seenBefore+'">'+(s.seenBefore?'Check-in is on':'Check-in is off')+'</button><span class="sub grow">On: cards not yet seen here are asked cold first, and only the ones missed go to Learn. Right for cards already met in Anki. Off: every unseen card is taught first.</span></div></div><div class="card stack"><h3>Change the PIN</h3><div><label for="pin1">New PIN</label><input id="pin1" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div><button class="btn sm" data-act="setpin">Save PIN</button><p class="sub" id="pinmsg"></p></div><p class="sub">Version '+VERSION+'</p>'}
+function parentBackup(){
+  return '<div class="card stack"><h3>Copy a backup</h3><p class="sub">Everything on this device: people, settings and results. Copy it and keep it somewhere safe, or paste it into another device below.</p><textarea id="bk" readonly>'+esc(JSON.stringify(S))+'</textarea><button class="btn sm" data-act="copybk">Copy</button><p class="sub" id="bkmsg"></p></div><div class="card stack"><h3>Restore from a backup</h3><p class="sub">This replaces everything on this device with the backup you paste.</p><textarea id="rs" placeholder="Paste a backup here"></textarea><button class="btn sm danger" data-act="restore">'+(parent.armed==='restore'?'Tap again to replace everything':'Restore')+'</button><p class="sub" id="rsmsg"></p></div>'}
+
+/* ---------- sync ----------
+   Cards come down from, and results go up to, one private GitHub repository:
+     cards/packs.json and the packs it names     read only here
+     results/<person>.json                       that person's progress, merged and never simply overwritten
+     devices/<device>.json                       written once, when a key is tested
+   The key and these details stay on this device and are left out of backups. */
+var MKEY='studyapp.sync', API='https://api.github.com/repos/';
+function loadM(){var o=null;try{o=JSON.parse(localStorage.getItem(MKEY))}catch(e){}
+  o=o||{};return {on:!!o.on,repo:o.repo||'',key:o.key||'',branch:o.branch||'main',device:o.device||Math.random().toString(36).slice(2,10),shas:o.shas||{},pending:o.pending||0,last:o.last||0,since:o.since||0,err:o.err||''}}
+function saveM(){try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){memoryOnly=true}}
+var M=loadM(), syncing=null, syncAgain=false;
+function addPending(){M.pending++;saveM()}
+function recheck(id){Object.keys(M.shas).forEach(function(k){if(id?k==='results/'+id+'.json':k.indexOf('results/')===0)delete M.shas[k]});saveM()}
+function defaultRepo(){var m=location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i);return m?m[1]+'/study-data':''}
+function ago(ts){return new Date(ts).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
+function syncWarn(){var d=Math.floor((Date.now()-(M.last||M.since||Date.now()))/864e5);
+  return M.on&&d>=3?'<p class="note">Results have not synced for '+d+' days. Everything is safe on this device. Ask a parent to open Parent, then Sync.</p>':''}
+
+/* sorted keys, so equal progress always gives equal text */
+function canon(v){if(Array.isArray(v))return '['+v.map(canon).join(',')+']';
+  if(v&&typeof v==='object')return '{'+Object.keys(v).filter(function(k){return v[k]!==undefined}).sort().map(function(k){return JSON.stringify(k)+':'+canon(v[k])}).join(',')+'}';
+  return JSON.stringify(v===undefined?null:v)}
+function union(a,b,max){var seen={},out=[];(a||[]).concat(b||[]).forEach(function(x){var k=canon(x);if(!seen[k]){seen[k]=1;out.push(x)}});
+  out.sort(function(x,y){return x[0]<y[0]?-1:x[0]>y[0]?1:(canon(x)<canon(y)?-1:1)});return out.slice(-max)}
+function mergeSubject(a,b){
+  a=a||{};b=b||{};var o={cards:{},log:union(a.log,b.log,3000),speed:{},days:{}};
+  [a,b].forEach(function(x){
+    Object.keys(x.cards||{}).forEach(function(k){var n=x.cards[k],c=o.cards[k];
+      if(!c||(n.t||0)>(c.t||0)||((n.t||0)===(c.t||0)&&canon(n)>canon(c)))o.cards[k]=n});
+    Object.keys(x.days||{}).forEach(function(k){o.days[k]=Math.max(o.days[k]||0,x.days[k])});
+    Object.keys(x.speed||{}).forEach(function(k){var n=x.speed[k],c=o.speed[k]||(o.speed[k]={best:null,hist:[]}),nb=n.best;
+      c.hist=union(c.hist,n.hist,30);
+      if(nb&&(!c.best||nb.score>c.best.score||(nb.score===c.best.score&&nb.ms<c.best.ms)))c.best=nb})});
+  return o}
+function mergeProg(a,b){var o={};a=a||{};b=b||{};Object.keys(a).concat(Object.keys(b)).forEach(function(s){if(!o[s])o[s]=mergeSubject(a[s],b[s])});return o}
+function hasProgress(p){return Object.keys(p||{}).some(function(s){return Object.keys(p[s].cards||{}).length||Object.keys(p[s].days||{}).length})}
+
+function SyncError(msg,status){var e=new Error(msg);e.status=status;e.plain=true;return e}
+function explain(status,writing){
+  if(status===401)return 'GitHub did not accept the key. It may have expired or been copied only in part. Make a new one and paste it here.';
+  if(status===404)return 'The key cannot see that private store. Check the store name, and that the key was given access to it.';
+  if(status===403&&writing)return 'The key can read but not save. Its Contents permission needs to be Read and write.';
+  if(status===403||status===429)return 'GitHub refused for now. The app will try again by itself.';
+  return 'GitHub had a problem ('+status+'). The app will try again by itself.'}
+async function api(path,opt){
+  opt=opt||{};var ctl=new AbortController(),tm=setTimeout(function(){ctl.abort()},30000);
+  try{
+    var r;try{r=await fetch(API+M.repo+path,{method:opt.method||'GET',cache:'no-store',signal:ctl.signal,body:opt.body,
+      headers:{Authorization:'Bearer '+M.key,Accept:opt.raw?'application/vnd.github.raw+json':'application/vnd.github+json'}})}
+    catch(e){throw SyncError('No connection to GitHub. The app will try again by itself.',0)}
+    if(!r.ok)throw SyncError(explain(r.status,opt.method==='PUT'),r.status);
+    try{return await r.json()}catch(e){throw SyncError('GitHub sent something the app could not read. It will try again by itself.',0)}
+  }finally{clearTimeout(tm)}}
+function put(path,text,sha){
+  var b={message:'Sync '+path,branch:M.branch,content:btoa(unescape(encodeURIComponent(text)))};if(sha)b.sha=sha;
+  return api('/contents/'+path.split('/').map(encodeURIComponent).join('/'),{method:'PUT',body:JSON.stringify(b)})}
+async function tree(){var t=await api('/git/trees/'+encodeURIComponent(M.branch)+'?recursive=1'),o={};
+  t.tree.forEach(function(x){if(x.type==='blob')o[x.path]=x.sha});return o}
+function blob(sha){return api('/git/blobs/'+sha,{raw:true})}
+
+/* cards kept on this device, so they open with no internet */
+var STORE='practice-cards';
+function storeURL(f){return new URL('stored-cards/'+encodeURIComponent(f),location.href).href}
+async function storeGet(f){var c=await caches.open(STORE),r=await c.match(storeURL(f));return r?r.json():null}
+async function storePut(f,j){var c=await caches.open(STORE);await c.put(storeURL(f),new Response(JSON.stringify(j),{headers:{'Content-Type':'application/json'}}))}
+function feedFiles(feed){var files=[];Object.keys(feed.people).forEach(function(p){var s=feed.people[p].subjects||{};Object.keys(s).forEach(function(k){(s[k].packs||[]).forEach(function(f){if(files.indexOf(f)<0)files.push(f)})})});return files}
+
+async function pullCards(t){
+  var ps=t['cards/packs.json'];if(!ps)throw SyncError('The private store has no cards in it yet.',0);
+  var feed=FEED&&M.shas['cards/packs.json']===ps?FEED:await blob(ps),files,got={};
+  if(!feed||!feed.people)throw SyncError('The card list in the private store could not be read.',0);
+  files=feedFiles(feed);
+  for(var i=0;i<files.length;i++){var f=files[i],sha=t['cards/'+f];
+    if(!sha)throw SyncError('The private store is missing a card file: '+f,0);
+    if(PACKS[f]&&M.shas['cards/'+f]===sha)continue;
+    var j=await blob(sha);if(!Array.isArray(j.cards))throw SyncError('A card file could not be read: '+f,0);got[f]=j}
+  /* everything has arrived whole: keep it, the list last */
+  var names=Object.keys(got);
+  for(i=0;i<names.length;i++){await storePut(names[i],got[names[i]]);PACKS[names[i]]=got[names[i]];M.shas['cards/'+names[i]]=t['cards/'+names[i]]}
+  if(feed!==FEED){await storePut('packs.json',feed);FEED=feed;M.shas['cards/packs.json']=ps}
+  packError='';saveM();applyFeed()}
+
+async function pushPerson(id,t){
+  var path='results/'+id+'.json';
+  for(var tries=0;tries<4;tries++){
+    var sha=t[path];
+    if(sha&&sha===M.shas[path]&&!M.pending)return;
+    if(!sha&&!hasProgress(S.prog[id]))return;
+    var remote=sha?await blob(sha):null;
+    if(remote&&remote.v!==1)throw SyncError('The saved results need a newer version of this app. Close it and open it again.',0);
+    /* no waiting between here and save(): an answer given meanwhile cannot be lost */
+    if(!user(id))return;
+    S.prog[id]=mergeProg(remote&&remote.subjects,S.prog[id]);save();
+    var text=canon({v:1,person:id,subjects:S.prog[id]});
+    if(remote&&text===canon(remote)){M.shas[path]=sha;return}
+    try{var r=await put(path,text,sha);M.shas[path]=r.content.sha;return}
+    catch(e){if(e.status!==409&&e.status!==422)throw e;t=await tree()}}
+  throw SyncError('Another device was syncing at the same time. The app will try again by itself.',0)}
+
+function syncNow(shown){
+  if(!M.on)return Promise.resolve();
+  if(syncing){syncAgain=true;return syncing}
+  syncing=(async function(){
+    var before=M.pending;
+    try{
+      var t=await tree();await pullCards(t);
+      var ids=S.users.map(function(u){return u.id});
+      for(var i=0;i<ids.length;i++)await pushPerson(ids[i],t);
+      M.pending=Math.max(0,M.pending-before);M.last=Date.now();M.err='';
+    }catch(e){M.err=e.plain?e.message:'Sync stopped: '+e.message}
+    saveM()})().then(function(){syncing=null;refresh();if(syncAgain){syncAgain=false;if(M.pending&&!M.err)return syncNow()}});
+  if(shown)refresh();
+  return syncing}
+function syncSoon(){if(M.on&&M.pending)syncNow()}
+function busy(){return V.name==='session'||V.name==='speed'}
+/* redraw after a sync, but never under someone answering or typing */
+function refresh(){if(busy()||V.name==='summary'||V.name==='speeddone')return;
+  if(V.name==='parent'&&!(parent.unlocked&&(parent.tab==='sync'||parent.tab==='progress')))return;
+  var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;render()}
+async function connect(){
+  var repo=((document.getElementById('srepo')||{}).value||'').trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),k=((document.getElementById('skey')||{}).value||'').trim();
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){msg('smsg','The private store looks like account/study-data.');return}
+  if(!k||/\s/.test(k)){msg('smsg','Paste the key first.');return}
+  if(syncing)await syncing;
+  if(repo!==M.repo)M.shas={};
+  M.repo=repo;M.key=k;M.on=false;msg('smsg','Testing…');
+  try{
+    var r=await api('');
+    if(!r.private)throw SyncError('That store is public, so anyone could read the results. Nothing was sent. Make it private on GitHub first.',0);
+    M.branch=r.default_branch;
+    var path='devices/'+M.device+'.json',t=await tree();
+    await put(path,canon({v:1,device:M.device,app:VERSION,tested:new Date().toISOString()}),t[path]);
+  }catch(e){M.key='';saveM();msg('smsg',e.plain?e.message.replace(' The app will try again by itself.',' Try again in a minute.'):'That did not work: '+e.message);return}
+  M.on=true;M.since=Date.now();M.err='';saveM();
+  if(document.activeElement)document.activeElement.blur();
+  render();await syncNow(true)}
+function parentSync(){
+  if(!M.on)return '<div class="card stack"><h3>Turn on sync</h3><p class="sub">Cards download to this device and results upload after each session. The app then works with or without internet.</p><div><label for="srepo">Private store</label><input id="srepo" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" value="'+esc(M.repo||defaultRepo())+'"></div><div><label for="skey">Key</label><input id="skey" type="password" autocomplete="off"></div><button class="btn" data-act="synctest">Test</button><p class="sub" id="smsg" role="status"></p></div>';
+  var n=0;Object.keys(PACKS).forEach(function(f){n+=PACKS[f].cards.length});
+  var head=syncing?'Syncing…':(M.err?'Not synced':(M.pending?M.pending+(M.pending===1?' answer':' answers')+' waiting to sync':'✓ All answers synced'));
+  return '<div class="card stack"><h3 id="sstate">'+head+'</h3>'+(M.err&&!syncing?'<p class="note">'+esc(M.err)+(M.pending?' '+M.pending+(M.pending===1?' answer is':' answers are')+' safe on this device.':'')+'</p>':'')+'<p class="sub">'+(M.last?'Last synced '+ago(M.last)+'. ':'')+n+' cards on this device.</p><button class="btn sm" data-act="syncnow"'+(syncing?' disabled':'')+'>Sync now</button></div><div class="card stack"><h3>Change the key or turn sync off</h3><p class="sub">Connected to '+esc(M.repo)+'. Turning sync off removes the key from this device and keeps the cards and results. You can then paste a new key.</p><button class="btn sm danger" data-act="syncoff">'+(parent.armed==='syncoff'?'Tap again to turn off':'Turn off sync')+'</button></div>'}
+window.addEventListener('online',function(){if(M.on)syncNow()});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&M.on&&(M.pending||Date.now()-M.last>3e5))syncNow()});
+setInterval(function(){if(M.on&&(M.pending||M.err)&&!busy()&&document.visibilityState==='visible')syncNow()},45000);
+
+/* ---------- render and events ---------- */
+function render(){
+  var f={who:viewWho,subjects:viewSubjects,subject:viewSubject,session:viewSession,summary:viewSummary,speedpick:viewSpeedPick,speed:viewSpeed,speeddone:viewSpeedDone,parent:viewParent}[V.name]||viewWho;
+  app.innerHTML=f()}
+function key(k,target){
+  var o=target==='speed'?sp:ses;if(!o)return;if(target!=='speed'&&ses.ans)return;var b=o.buf;
+  if(k==='enter'){if(!b)return;if(target==='speed')submitSpeed();else submit(b);return}
+  if(k==='⌫')b=b.slice(0,-1);
+  else if(k==='±')b=b.charAt(0)==='-'?b.slice(1):'-'+b;
+  else if(k==='.'){if(b.indexOf('.')<0&&b.indexOf('/')<0)b+=(b===''||b==='-')?'0.':'.'}
+  else if(k==='/'){if(b&&b.indexOf('/')<0&&b.indexOf('.')<0)b+='/'}
+  else if(/^\d$/.test(k)){if(b.replace(/\D/g,'').length<10)b+=k}
+  o.buf=b;render()}
+function msg(id,t){var e=document.getElementById(id);if(e)e.textContent=t}
+app.addEventListener('click',function(e){
+  var kb=e.target.closest('[data-key]');if(kb){key(kb.dataset.key,V.name==='speed'?'speed':'ses');return}
+  var ob=e.target.closest('[data-opt]');if(ob&&ses&&!ses.ans){var c=ses.queue[ses.i].c;if(c.kind==='yn')submit(ob.dataset.opt);else{var i=+ob.dataset.opt;submit(ses.opts[i]);if(ses&&ses.ans){ses.ans.given=i;render()}}return}
+  var b=e.target.closest('[data-act]');if(!b||b.disabled)return;var a=b.dataset.act,id=b.dataset.id;
+  if(a!=='deluser'&&a!=='restore'&&a!=='syncoff')parent.armed='';
+  if(a==='who'){ses=null;sp=null;parent.unlocked=false;go('who')}
+  else if(a==='user')go('subjects',{u:id})
+  else if(a==='subjects')go('subjects',{u:V.u})
+  else if(a==='subject')go('subject',{u:V.u,sid:id||V.sid})
+  else if(a==='start')startSession(b.dataset.mode)
+  else if(a==='next')next()
+  else if(a==='quit'){ses=null;go('subject',{u:V.u,sid:V.sid});syncSoon()}
+  else if(a==='speedpick'){sp=null;go('speedpick',{u:V.u,sid:V.sid});syncSoon()}
+  else if(a==='speed')startSpeed(id)
+  else if(a==='parent')go('parent')
+  else if(a==='ptab'){parent.tab=id;render()}
+  else if(a==='pu'){parent.u=id;render()}
+  else if(a==='setpin'){var v=(document.getElementById('pin1')||{}).value||'';if(!/^\d{4}$/.test(v)){msg('pinmsg','Use exactly four digits.');return}S.settings.pin=v;parent.unlocked=true;save();render()}
+  else if(a==='unlock'){var w=(document.getElementById('pin2')||{}).value||'';if(w===S.settings.pin){parent.unlocked=true;render()}else msg('pinmsg','That PIN does not match.')}
+  else if(a==='adduser'){var nm=((document.getElementById('newuser')||{}).value||'').trim();if(!nm)return;var nid=nm.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'user';while(user(nid))nid+='-'+rnd(10);var fp0=feedPerson(nid),ls=fp0?Object.keys(fp0.subjects||{}).filter(function(k){return (fp0.subjects[k].packs||[]).length}):[];S.users.push({id:nid,name:nm,subjects:ls.length?ls:['maths']});recheck(nid);save();render()}
+  else if(a==='deluser'){if(parent.armed!=='del-'+id){parent.armed='del-'+id;render();return}parent.armed='';S.users=S.users.filter(function(u){return u.id!==id});delete S.prog[id];recheck(id);save();render()}
+  else if(a==='togsub'){var u=user(b.dataset.u),ix=u.subjects.indexOf(id);if(ix>=0){if(u.subjects.length>1)u.subjects.splice(ix,1)}else u.subjects.push(id);save();render()}
+  else if(a==='addsub'){var sn=((document.getElementById('newsub')||{}).value||'').trim();if(!sn)return;var sid='x-'+sn.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');if(!S.custom[sid]&&!CATALOGUE[sid])S.custom[sid]={name:sn};save();render()}
+  else if(a==='seen'){S.settings.seenBefore=!S.settings.seenBefore;save();render()}
+  else if(a==='synctest')connect()
+  else if(a==='syncnow')syncNow(true)
+  else if(a==='syncoff'){if(parent.armed!=='syncoff'){parent.armed='syncoff';render();return}parent.armed='';M.key='';M.on=false;M.err='';saveM();render()}
+  else if(a==='copybk'){var ta=document.getElementById('bk');try{navigator.clipboard.writeText(ta.value).then(function(){msg('bkmsg','Copied.')},function(){ta.focus();ta.select();msg('bkmsg','Select all the text above and copy it.')})}catch(err){ta.focus();ta.select();msg('bkmsg','Select all the text above and copy it.')}}
+  else if(a==='restore'){var txt=((document.getElementById('rs')||{}).value||'').trim(),o=null;try{o=JSON.parse(txt)}catch(err){}
+    if(!o||o.v!==1||!Array.isArray(o.users)){parent.armed='';msg('rsmsg','That text is not a backup from this app.');return}
+    if(parent.armed!=='restore'){parent.armed='restore';var keep=txt;render();var r2=document.getElementById('rs');if(r2)r2.value=keep;return}
+    parent.armed='';S=o;if(!S.custom)S.custom={};if(!S.prog)S.prog={};applyFeed();recheck();save();go('who')}
+});
+app.addEventListener('change',function(e){var s=e.target.closest('[data-set]');if(s){S.settings[s.dataset.set]=+s.value;save()}});
+document.addEventListener('keydown',function(e){
+  if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
+  var inSes=V.name==='session'&&ses,inSp=V.name==='speed'&&sp;if(!inSes&&!inSp)return;
+  if(inSes&&(ses.ans||ses.phase==='intro')){if(e.key==='Enter'){e.preventDefault();next()}return}
+  var c=inSes?ses.queue[ses.i].c:null,t=inSp?'speed':'ses';
+  if(inSes&&c.kind==='choice'){if(/^[1-4]$/.test(e.key)){var b=app.querySelector('[data-opt="'+(+e.key-1)+'"]');if(b)b.click()}return}
+  if(inSes&&c.kind==='yn'){var k=e.key.toLowerCase();if(k==='y'||k==='n'){var bb=app.querySelector('[data-opt="'+(k==='y'?'yes':'no')+'"]');if(bb)bb.click()}return}
+  if(/^\d$/.test(e.key))key(e.key,t);
+  else if(e.key==='Backspace'){e.preventDefault();key('⌫',t)}
+  else if(e.key==='Enter'){e.preventDefault();key('enter',t)}
+  else if(e.key==='.'||e.key==='/')key(e.key,t);
+  else if(e.key==='-')key('±',t)});
+
+/* ---------- start ---------- */
+function getJSON(f){return fetch(f).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})}
+/* Cards saved by sync come first. Without any, look for card files beside the page, as in the private preview. */
+async function loadCards(){
+  var feed=null,get=storeGet;
+  try{feed=await storeGet('packs.json')}catch(e){}
+  if(!feed&&!M.on){get=getJSON;try{feed=await getJSON('packs.json')}catch(e){}}
+  if(!feed||!feed.people){if(M.on)M.shas={};return}
+  FEED=feed;var files=feedFiles(feed);
+  for(var i=0;i<files.length;i++){var j=null;try{j=await get(files[i])}catch(e){}
+    if(j&&j.cards)PACKS[files[i]]=j;
+    else{delete M.shas['cards/'+files[i]];packError='Some cards could not be loaded. Connect to the internet and open the app again.'}}}
+async function boot(){
+  try{localStorage.setItem(KEY+'.t','1');localStorage.removeItem(KEY+'.t')}catch(e){memoryOnly=true}
+  await loadCards();applyFeed();
+  window.__study={S:function(){return S},M:function(){return M},ses:function(){return ses},sp:function(){return sp},cardsFor:cardsFor,render:render,FEED:function(){return FEED},applyFeed:applyFeed,mergeProg:mergeProg,syncNow:syncNow};render();
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+  if(M.on)syncNow()}
+boot();
+})();
+</script>
+</body>
+</html>
