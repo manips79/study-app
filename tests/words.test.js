@@ -25,7 +25,7 @@ const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', woff
   }).listen(0);
   const browser = await chromium.launch(), errors = [];
   const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, deviceScaleFactor: SHOTS ? 2 : 1 });
-  await ctx.addInitScript(() => { window.__said = []; const s = window.speechSynthesis; s.speak = u => window.__said.push(u.lang + ':' + u.text); s.getVoices = () => window.__voices || []; });
+  await ctx.addInitScript(() => { window.__said = []; const s = window.speechSynthesis; s.speak = u => { window.__said.push(u.lang + ':' + u.text); }; s.getVoices = () => window.__voices || []; });
   const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load/.test(m.text())) errors.push(m.text()); });
   await p.goto(`http://localhost:${server.address().port}/`); await p.waitForFunction(() => window.__study);
   const text = () => p.evaluate(() => document.getElementById('app').innerText), act = (a, x = '') => p.click(`[data-act="${a}"]${x}`);
@@ -71,6 +71,7 @@ const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', woff
   await only('f1.mean'); ok((await type('School')).ok, 'English meaning without "a"'); await only('f3.mean'); ok((await type('to love')).ok, 'any listed meaning');
   await only('p1.a'); r = await cur(); ok(r.opts.length === 2 && (await text()).includes('Which word do you hear'), 'listening card: two choices');
   await act('say'); ok(await p.evaluate(() => window.__said.slice(-1)[0] === 'fr-FR:rue'), 'Listen says the right word');
+  ok(await p.evaluate(() => { const f = (...n) => window.__study.bestVoice(n.map(x => ({ name: x[0], lang: x[1] })), 'fr-FR').name; return f(['Thomas', 'fr-FR'], ['Amélie', 'fr-CA']) === 'Amélie' && f(['Thomas', 'fr-FR'], ['Amélie', 'fr-CA'], ['Audrey (Enhanced)', 'fr-FR']) === 'Audrey (Enhanced)' && f(['Thomas', 'fr-FR']) === 'Thomas'; }), 'a woman’s French voice is chosen when there is one');
   await act('quit'); await p.evaluate(() => { window.__voices = [{ lang: 'en-GB' }]; window.__study.render(); }); ok((await text()).includes('of 6 cards'), 'no French voice: listening cards are left out');
   ok(await p.evaluate(() => { const s = window.__study.S().prog.p; return Object.keys(s.maths.cards).length === 1 && s.english.log.length > 0 && s.french.log.length > 0; }), 'each subject keeps its own results');
   await act('subjects'); await act('who'); await act('parent'); await p.fill('#pin1', '2468'); await act('setpin'); await act('ptab', '[data-id="settings"]'); ok((await text()).includes('Picture credits') && (await text()).includes('CC BY 2.0'), 'picture credits on the Parent page');

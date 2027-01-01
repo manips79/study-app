@@ -141,7 +141,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 <script>
 (function(){
 'use strict';
-var KEY='studyapp.v1', VERSION='1.4 (1 Jan 2027)';
+var KEY='studyapp.v1', VERSION='1.4.1 (1 Jan 2027)';
 var app=document.getElementById('app');
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function pad2(n){return String(n).padStart(2,'0')}
@@ -223,9 +223,13 @@ function oncePerWord(list){var seen={};return list.filter(function(c){if(!c.wid)
 /* ---------- reading aloud: the device's own voices, which work with no internet ---------- */
 var VOICE={fr:'fr-FR',en:'en-GB'};
 function voices(l){try{return speechSynthesis.getVoices().filter(function(v){return v.lang.slice(0,2)===l})}catch(e){return []}}
+/* a woman's voice where the device has one: French from France first, then Canada */
+var WOMEN=/audrey|aur[eé]lie|marie|am[eé]lie|virginie|c[eé]line|hortense|julie|denise|chantal|female|google fran/i, WOMEN2=/flo\b|sandy|shelley|grandma/i;
+function bestVoice(vs,lang){var score=function(x){return (WOMEN.test(x.name)?10:WOMEN2.test(x.name)?4:0)+(x.lang.replace('_','-')===lang?2:0)+(/enhanced|premium/i.test(x.name)?1:0)};
+  return vs.slice().sort(function(a,b){return score(b)-score(a)})[0]}
 function canSay(l){if(!window.speechSynthesis)return false;try{return !speechSynthesis.getVoices().length||voices(l).length>0}catch(e){return false}}
 function say(t,l){if(!canSay(l))return;try{var u=new SpeechSynthesisUtterance(t),vs=voices(l);u.lang=VOICE[l]||l;u.rate=.85;
-  var v=vs.filter(function(x){return x.lang.replace('_','-')===u.lang})[0]||vs[0];if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+  var v=bestVoice(vs,u.lang);if(v){u.voice=v;u.lang=v.lang.replace('_','-')}speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 function sayBtn(c){return c.say&&canSay(c.lang)?'<p class="center" style="margin-top:12px"><button class="btn ghost sm" data-act="say">🔊 Listen</button></p>':''}
 
 /* ---------- storage ---------- */
@@ -753,7 +757,7 @@ async function loadCards(){
 async function boot(){
   try{localStorage.setItem(KEY+'.t','1');localStorage.removeItem(KEY+'.t')}catch(e){memoryOnly=true}
   await loadCards();applyFeed();
-  window.__study={S:function(){return S},M:function(){return M},ses:function(){return ses},sp:function(){return sp},cardsFor:cardsFor,render:render,FEED:function(){return FEED},applyFeed:applyFeed,mergeProg:mergeProg,syncNow:syncNow};render();
+  window.__study={bestVoice:bestVoice,S:function(){return S},M:function(){return M},ses:function(){return ses},sp:function(){return sp},cardsFor:cardsFor,render:render,FEED:function(){return FEED},applyFeed:applyFeed,mergeProg:mergeProg,syncNow:syncNow};render();
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
   if(M.on)syncNow()}
