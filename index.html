@@ -146,7 +146,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 <script>
 (function(){
 'use strict';
-var KEY='studyapp.v1', VERSION='1.6 (1 Jan 2027)';
+var KEY='studyapp.v1', VERSION='1.6.1 (1 Jan 2027)';
 var app=document.getElementById('app');
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function pad2(n){return String(n).padStart(2,'0')}
@@ -275,6 +275,8 @@ function applyFeed(){
     if(have&&fp.name&&have.name!==fp.name){have.name=fp.name;ch=true}
     Object.keys(subs).forEach(function(sid){
       if(!(subs[sid].packs||[]).length||seen.indexOf(sid)>=0)return;
+      /* a course whose first cards are still to come shows up on the day they start */
+      var cs=cardsFor(pid,sid);if(cs.length&&cs.every(waiting))return;
       seen.push(sid);ch=true;var u=user(pid);
       if(!u){u={id:pid,name:fp.name||pid,subjects:[]};S.users.push(u)}
       if(u.subjects.indexOf(sid)<0)u.subjects.push(sid)})});

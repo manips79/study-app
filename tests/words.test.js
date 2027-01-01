@@ -79,5 +79,14 @@ const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', woff
   await act('quit'); await p.evaluate(() => { window.__voices = [{ lang: 'en-GB' }]; window.__study.render(); }); ok((await text()).includes('of 6 cards'), 'no French voice: listening cards are left out');
   ok(await p.evaluate(() => { const s = window.__study.S().prog.p; return Object.keys(s.maths.cards).length === 1 && s.english.log.length > 0 && s.french.log.length > 0; }), 'each subject keeps its own results');
   await act('subjects'); await act('who'); await act('parent'); await p.fill('#pin1', '2468'); await act('setpin'); await act('ptab', '[data-id="settings"]'); ok((await text()).includes('Picture credits') && (await text()).includes('CC BY 2.0'), 'picture credits on the Parent page');
+  // ---- a course released by date, from ordinary cards
+  const num = (id, from) => ({ id, fam: 'Week1::X', top: 'X', q: id, show: '1', a: '1', kind: 'num', ex: '', pre: '', unit: '', from, teach: true });
+  files['course.json'] = { title: 'Course', subject: 'music', cards: [num('w1', '2030-01-07'), num('w1b', '2030-01-07'), num('w2', '2030-01-14')] };
+  files['packs.json'].people.p.subjects.music = { packs: ['course.json'] };
+  const on = async d => { await p.clock.setFixedTime(new Date(d + 'T09:00:00')); await p.reload(); await p.waitForFunction(() => window.__study); await p.click('[data-act="user"]'); return text(); };
+  ok(!/music/i.test(await on('2030-01-06')), 'course: no sign of it before its first day');
+  ok(/music/i.test(await on('2030-01-07')) && (await text()).includes('0 of 2 known'), 'course: appears on its first day with that week only');
+  await act('subject', '[data-id="music"]'); await act('start', '[data-mode="learn"]'); ok(await p.evaluate(() => window.__study.ses().queue.length === 2), 'course: new cards are taught first');
+  ok((await on('2030-01-14')).includes('0 of 3 known'), 'course: the next week joins on its day');
   ok(!errors.length, 'no page errors ' + errors.join(' | ')); await browser.close(); server.close();
 })().catch(e => { console.error('TEST CRASH', e); process.exit(2); });
