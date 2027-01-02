@@ -244,7 +244,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 <script>
 (function(){
 'use strict';
-var KEY='studyapp.v1', VERSION='1.14 (2 Jan 2027)';
+var KEY='studyapp.v1', VERSION='1.14.1 (2 Jan 2027)';
 var app=document.getElementById('app');
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function pad2(n){return String(n).padStart(2,'0')}
@@ -1059,7 +1059,8 @@ function magAct(a,id,b){
                      questions:[{n, q, img, alt, marks, parts:[{id, q, pre, post, accept, any, words, choose, mark, show, how, top: area, showImg, showAlt}]}]}
                     or, for theory, the same, where sheet is left out if nothing is written on paper, and video:{url, title, minutes} may come first
                     or, for violin, items:[{id, what, how, minutes, area, speed:{note, from, to, step}, bars:[first, last], ask:[{id, q, choose}], record:{what, max}, img, alt}], ask
-                    or, for golf, the same with score:{type: of or row, q, max, aim} and no speed, bars or record
+                    or, for golf, the same with score:{type: of, row or fewest, q, max, aim} and no speed, bars or record. fewest also has from, the
+                    lowest possible, and unit; a score of max + 1 there means not done within max
      answers.json   written here once it is sent: {sent, t0: Start, end: End session, secs: time on the work, areas: what it covered and
                      how it went (see areasOf), q:{question: seconds}, typed:{part: {a, r, t}},
                      pages:{n: {f: photo, t} or {skip, t}}, did:{item: {d, s, b, n: score, t, at: seconds into the session}},
@@ -1115,11 +1116,11 @@ function sessGo(){var r=rec();if(!r.t0)r.t0=Date.now();if(r.end)delete r.end;els
 function sessEnd(){var r=rec();if(!r.end){r.end=Date.now();delete r.last}dropAud();keepSess();go('sessend',{u:CUR.u})}
 /* what a session covered: {a: area, of: things set, did: things done, right and marked: typed or tapped answers only, secs, speeds} */
 function areasOf(s,r){var o=[],at={},get=function(a){return at[a]||(o.push(at[a]={a:a,of:0,did:0}),at[a])};
-  if(isList(s))s.items.forEach(function(x){var g=r.did[x.id]||{},k=get(x.area||x.what);k.of++;if(g.d){k.did++;if(x.speed&&g.s)(k.speeds||(k.speeds=[])).push({what:x.what,s:g.s,to:x.speed.to});if(x.score&&g.n!==undefined)(k.scores||(k.scores=[])).push({what:x.what,n:g.n,max:x.score.max,type:x.score.type,aim:x.score.aim})}});
+  if(isList(s))s.items.forEach(function(x){var g=r.did[x.id]||{},k=get(x.area||x.what);k.of++;if(g.d){k.did++;if(x.speed&&g.s)(k.speeds||(k.speeds=[])).push({what:x.what,s:g.s,to:x.speed.to});if(x.score&&g.n!==undefined)(k.scores||(k.scores=[])).push({what:x.what,n:g.n,max:x.score.max,type:x.score.type,aim:x.score.aim,unit:x.score.unit})}});
   else s.questions.forEach(function(q){q.parts.forEach(function(p){var v=r.typed[p.id]||{},k=get(p.top||'Other');k.of++;k.secs=Math.round(((k.secs||0)+(r.q[q.n]||0)/q.parts.length)*10)/10;
     if(v.r){k.marked=(k.marked||0)+1;k.right=(k.right||0)+(v.r==='right'?1:0)}if(v.a)k.did++})});
   return o}
-function scoreText(x){return x.n+(x.type==='row'?' in a row':' of '+x.max)}
+function scoreText(x){if(x.type==='fewest')return x.n>x.max?'not in '+x.max:x.n+' '+x.unit;return x.n+(x.type==='row'?' in a row':' of '+x.max)}
 function areaText(k){return k.scores?k.scores.map(scoreText).join(', '):k.marked?(k.right||0)+' of '+k.marked+' right':k.speeds?'steady at '+k.speeds.map(function(x){return x.s}).join(', '):k.secs===undefined?k.did+' of '+k.of+' done':'on paper'}
 function keepSess(){clearTimeout(sessSave);sessSave=0;save()}
 document.addEventListener('pointerdown',sessClock,true);
@@ -1236,7 +1237,7 @@ function viewSessVio(){
     return '<div class="card stack'+(g.d?' did':'')+'"><div class="row"><div class="grow"><h2>'+esc(x.what)+'</h2><p class="sub">'+[x.minutes?many(x.minutes,'minute'):'',esc(x.how||'')].filter(Boolean).join(' · ')+'</p></div><button class="btn sm'+(g.d?'':' ghost')+'" data-act="viodid" data-id="'+id+'" aria-pressed="'+!!g.d+'">'+(g.d?'Did it ✓':'Did it')+'</button></div>'
       +(x.img&&s.media&&s.media[x.img]?'<img class="fig" alt="'+esc(x.alt||'Music')+'" src="'+esc(s.media[x.img])+'">':'')+(x.record?recHTML(x):'')
       +(g.d&&sp?'<div><label>Fastest speed that stayed steady ('+esc(x.speed.note||'♩')+' =)</label><div class="row">'+sp+'</div></div>':'')
-      +(x.score?'<div><label>'+esc(x.score.q)+(x.score.aim?' <span class="sub">· aim for '+x.score.aim+(x.score.type==='row'?' in a row':' of '+x.score.max)+'</span>':'')+'</label><div class="row" role="group">'+Array.from({length:x.score.max+1},function(_,v){return '<button class="btn sm'+(g.n===v?'':' ghost')+'" data-act="vioscore" data-id="'+id+'" data-n="'+v+'" aria-pressed="'+(g.n===v)+'">'+v+'</button>'}).join('')+'</div></div>':'')
+      +(x.score?'<div><label>'+esc(x.score.q)+(x.score.aim?' <span class="sub">· aim for '+x.score.aim+(x.score.type==='row'?' in a row':x.score.type==='fewest'?' or fewer':' of '+x.score.max)+'</span>':'')+'</label><div class="row" role="group">'+Array.from({length:x.score.max+1+(x.score.type==='fewest'?1:0)},function(_,v){return v<(x.score.from||0)?'': '<button class="btn sm'+(g.n===v?'':' ghost')+'" data-act="vioscore" data-id="'+id+'" data-n="'+v+'" aria-pressed="'+(g.n===v)+'">'+(v>x.score.max?'Not in '+x.score.max:v)+'</button>'}).join('')+'</div></div>':'')
       +(g.d&&x.bars?'<div><label for="b-'+id+'">Hardest bar ('+x.bars[0]+' to '+x.bars[1]+')</label><input class="sa" id="b-'+id+'" data-bar="'+id+'" type="text" inputmode="numeric" maxlength="12" autocomplete="off" style="max-width:160px" value="'+esc(g.b||'')+'"></div>':'')+(g.d?askHTML(x.ask):'')+'</div>'}).join('')
     +(s.ask&&s.ask.length?'<div class="card stack"><h2>At the end</h2>'+askHTML(s.ask)+'</div>':'')
     +'<button class="btn" data-act="sessend"'+(aud&&aud.mr?' disabled':'')+'>End session</button></div>'}
@@ -1327,7 +1328,7 @@ function parentSessions(){
     if(!names.length)return;var vio=k==='violin'||k==='golf',golf=k==='golf';names.sort(function(x,y){return a[y].n-a[x].n||(x<y?-1:1)});
     h+='<h2>'+SKINDS[k]+': areas covered</h2><div class="scroll"><table><thead><tr><th>Area</th><th class="num">Sessions</th>'+(vio?'<th class="num">Done</th>'+(golf?'':'<th>Steady speed</th>'):'<th class="num">Time</th><th class="num">Right</th><th class="num">Last time</th>')+'</tr></thead><tbody>'+names.map(function(n){var o=a[n],f=o.sp[0],l=o.sp[o.sp.length-1];
       return '<tr><td>'+esc(n)+'</td><td class="num">'+o.n+'</td>'+(vio?'<td class="num">'+o.did+' of '+o.of+'</td>'+(golf?'':'<td>'+(l?(o.sp.length>1?'First '+f.s+', latest '+l.s:l.s)+' (aim '+l.to+')':'–')+'</td>'):'<td class="num">'+num(o.secs)+'</td><td class="num">'+(o.m?Math.round(100*o.r/o.m)+'% ('+o.r+' of '+o.m+')':'–')+'</td><td class="num">'+(o.last||'–')+'</td>')+'</tr>'}).join('')+'</tbody></table></div>';
-    if(gn.length)h+='<h3>Scores</h3><div class="scroll"><table><thead><tr><th>Game</th><th class="num">Times</th><th class="num">First</th><th class="num">Best</th><th class="num">Latest</th><th class="num">Aim</th></tr></thead><tbody>'+gn.map(function(q){var g=games[q],e=g[g.length-1],top=g.reduce(function(m,x){return x.n>m.n?x:m});return '<tr><td>'+esc(e.what)+'</td><td class="num">'+g.length+'</td><td class="num">'+scoreText(g[0])+'</td><td class="num">'+scoreText(top)+'</td><td class="num">'+scoreText(e)+'</td><td class="num">'+(e.aim||'–')+'</td></tr>'}).join('')+'</tbody></table></div>'});
+    if(gn.length)h+='<h3>Scores</h3><div class="scroll"><table><thead><tr><th>Game</th><th class="num">Times</th><th class="num">First</th><th class="num">Best</th><th class="num">Latest</th><th class="num">Aim</th></tr></thead><tbody>'+gn.map(function(q){var g=games[q],e=g[g.length-1],top=g.reduce(function(m,x){return (e.type==='fewest'?x.n<m.n:x.n>m.n)?x:m});return '<tr><td>'+esc(e.what)+'</td><td class="num">'+g.length+'</td><td class="num">'+scoreText(g[0])+'</td><td class="num">'+scoreText(top)+'</td><td class="num">'+scoreText(e)+'</td><td class="num">'+(e.aim||'–')+'</td></tr>'}).join('')+'</tbody></table></div>'});
   if(ks.length)h+='<p class="sub">Right counts typed and tapped answers only. Written working and playing are not scored here.</p>';
   return h+parentSess(u.id,all)}
 function parentSess(u,all){
