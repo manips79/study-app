@@ -232,7 +232,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 <script>
 (function(){
 'use strict';
-var KEY='studyapp.v1', VERSION='1.10.1 (2 Jan 2027)';
+var KEY='studyapp.v1', VERSION='1.10.2 (2 Jan 2027)';
 var app=document.getElementById('app');
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function pad2(n){return String(n).padStart(2,'0')}
@@ -751,7 +751,7 @@ function startSession(mode){
     list=nth(0).concat(nth(1),nth(2));intro=list.filter(function(c,i){return i<ws.length||c.way==='hear'})}
   if(!list.length)return;
   ses={mode:mode,u:u,sid:sid,queue:list.map(function(c){return {c:c,first:true,asks:0}}),i:0,right:0,total:list.length,misses:[],t0:Date.now(),
-       phase:mode==='learn'?'intro':'quiz',intro:intro,introI:0,ans:null,buf:'',opts:null,qt:0};
+       phase:mode==='learn'?'intro':'quiz',intro:intro,introI:0,ans:null,buf:'',opts:null,qt:0,planned:!!pl[mode]};
   if(ses.phase==='quiz')prepare();
   clockOn(u,sid,mode.charAt(0));
   go('session',{u:u,sid:sid});hear()}
@@ -772,8 +772,13 @@ function submit(given){
   if(!r.ok&&it.asks<3&&ses.mode!=='check')ses.queue.push({c:c,first:false,asks:it.asks,firstOk:false});
   else if(ses.mode==='learn')grade(ses.u,ses.sid,c,it.first?r.ok:false,ms,'learn');
   keepTime();save();render();if(c.kind==='text'||c.way)if(c.lang==='fr'&&ses.ans)say(c.say,c.lang)}
+function timeUp(u,sid){var m=minsFor(u,sid);if(!m)return false;keepTime();var n=timing(u,sid).now;return n.r+n.c+n.l>=m*60}
 function next(){if(!ses)return;if(ses.phase==='intro'){ses.introI++;if(ses.introI>=ses.intro.length){ses.phase='quiz';ses.i=0;prepare()}entering=true;render();window.scrollTo(0,0);hear();return}
-  ses.i++;if(ses.i>=ses.queue.length){ses.secs=clockOff();ses.fun=celebrate(ses.u,ses.sid);go('summary',{u:ses.u,sid:ses.sid});if(ses.fun)confetti(ses.fun.lvl);syncSoon();return}prepare();entering=true;render();window.scrollTo(0,0);hear()}
+  ses.i++;
+  /* a Review that is part of the day's plan ends when the day's time does; one she chose to do on top runs to its end */
+  if(ses.planned&&ses.mode!=='learn'&&ses.i<ses.queue.length&&timeUp(ses.u,ses.sid)){
+    ses.cut=ses.queue.slice(ses.i).some(function(x){return x.first});ses.queue.length=ses.i;ses.total=ses.queue.filter(function(x){return x.first}).length}
+  if(ses.i>=ses.queue.length){ses.secs=clockOff();ses.fun=celebrate(ses.u,ses.sid);go('summary',{u:ses.u,sid:ses.sid});if(ses.fun)confetti(ses.fun.lvl);syncSoon();return}prepare();entering=true;render();window.scrollTo(0,0);hear()}
 /* a listening card speaks as it appears */
 function nowCard(){return ses.phase==='intro'?ses.intro[ses.introI]:ses.queue[ses.i].c}
 function hear(){var c=ses&&nowCard();if(c&&c.way==='hear'&&!ses.ans)say(c.say,c.lang)}
@@ -815,6 +820,7 @@ function viewSummary(){
   if(!ses)return viewSubject();
   var c=counts(ses.u,ses.sid,picked(ses.u,ses.sid)),title=STEP[ses.mode]+' done';
   var h=top(title,'subject')+'<div class="stack">'+prizeHTML(fun()&&ses.fun,ses.sid,'<div class="big">'+ses.right+'<span style="font-size:28px"> / '+ses.total+'</span></div><p class="sub">right first time</p><p style="margin-top:10px">This took <b>'+mins(ses.secs||0)+'</b>.</p>')+dayTimes(ses.u);
+  if(ses.cut)h+='<p class="note">That is your time for '+esc(subjName(ses.sid))+' today. The rest can wait.</p>';
   if(ses.misses.length){h+='<h2>Worth another look</h2><div class="list">'+ses.misses.map(function(m){return '<div><div class="grow">'+m.q+'</div><div><b>'+m.show+'</b></div></div>'}).join('')+'</div>';
     if(ses.mode==='check')h+='<p class="sub">These move to Learn, where each is explained before you try it again.</p>'}
   var pl=plan(ses.u,ses.sid,picked(ses.u,ses.sid)),more=c.due?'review':c.unseen?'check':c.learn?'learn':'',todo=toDo(user(ses.u)).filter(function(x){return x!==ses.sid});
