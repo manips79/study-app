@@ -114,6 +114,15 @@ const old = { v: 1, ids: 2, users: [{ id: 'p', name: 'Tester', subjects: ['engli
   await act('ptab', '[data-id="settings"]'); await p.selectOption('[data-day="most"][data-k="p/maths"]', '10'); await p.selectOption('[data-day="mins"][data-k="p/maths"]', '-1'); await shot('settings');
   await open('2027-01-07'); ok(await p.evaluate(() => window.__study.plan('p', 'maths').check === 10), 'a parent can change the numbers');
 
+  // ---- a slow day stops at the day's time, not at the end of the set
+  await open('2027-01-08'); await p.evaluate(() => { const S = window.__study, m = S.S().prog.p.maths; S.S().settings.mins = { 'p/maths': 15 }; S.S().settings.most = { 'p/maths': 20 }; m.time = {}; m.cards = {}; m.log = []; S.render(); });
+  files['maths.json'].cards = files['maths.json'].cards.filter(c => !c.teach); await p.evaluate(() => localStorage.setItem('studyapp.v1', JSON.stringify(window.__study.S()))); await open('2027-01-08');
+  await act('user'); await act('subject', '[data-id="maths"]');
+  ok(await set('check', 1, 60000) === 15 && (await text()).includes('The rest can wait') && (await text()).includes('/ 15'), 'slow answers: the set ends when the 15 minutes are up'); await shot('cut');
+  ok((await text()).includes('is done for today'), 'and the day is done');
+  ok(await p.evaluate(() => { const m = window.__study.S().prog.p.maths; return Object.keys(m.cards).length === 15 && window.__study.timing('p', 'maths').now.c <= 960; }), 'every answer is kept');
+  ok(await set('check', 0, 60000) === 20, 'more, when she asks for it, runs to the end of its set');
+
   ok(!errors.length, 'no page errors ' + errors.join(' | '));
   await browser.close(); server.close();
 })().catch(e => { console.error('TEST CRASH', e); process.exit(2); });

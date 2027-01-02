@@ -6,7 +6,7 @@
 <title>Study app</title>
 <meta name="claude:search" content="A practice app for school subjects. A learner picks a profile and a subject, learns new cards once, then keys in each answer on a number keypad, types it or picks from four choices and is told at once whether it was right. Cards come back at growing intervals, with timed mental-maths speed rounds and a parent page behind a PIN. A spaced repetition flashcard trainer, similar in purpose to Anki.">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -102,6 +102,7 @@ p{margin:0}
 canvas.page{display:block;margin:0 auto;max-width:100%;border:1px solid var(--line);border-radius:12px;touch-action:none;cursor:crosshair}
 label.btn{display:flex;align-items:center;justify-content:center;margin:0;color:var(--accent-ink);font-size:inherit}label.btn.ghost{color:inherit}
 label.btn input{position:absolute;opacity:0;width:1px;height:1px}label.btn:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+audio{width:100%}.recbox{border:2px dashed var(--line);border-radius:22px;padding:14px;gap:10px}label.btn{position:relative}
 img.shot{display:block;width:100%;border-radius:14px;border:1px solid var(--line)}
 img.fig{display:block;max-width:100%;max-height:420px;margin:0 auto;border-radius:14px;background:#fff;padding:8px}
 .part{border-top:2px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px}
@@ -761,7 +762,7 @@ function startSession(mode){
     list=nth(0).concat(nth(1),nth(2));intro=list.filter(function(c,i){return i<ws.length||c.way==='hear'})}
   if(!list.length)return;
   ses={mode:mode,u:u,sid:sid,queue:list.map(function(c){return {c:c,first:true,asks:0}}),i:0,right:0,total:list.length,misses:[],t0:Date.now(),
-       phase:mode==='learn'?'intro':'quiz',intro:intro,introI:0,ans:null,buf:'',opts:null,qt:0};
+       phase:mode==='learn'?'intro':'quiz',intro:intro,introI:0,ans:null,buf:'',opts:null,qt:0,planned:!!pl[mode]};
   if(ses.phase==='quiz')prepare();
   clockOn(u,sid,mode.charAt(0));
   go('session',{u:u,sid:sid});hear()}
@@ -782,8 +783,13 @@ function submit(given){
   if(!r.ok&&it.asks<3&&ses.mode!=='check')ses.queue.push({c:c,first:false,asks:it.asks,firstOk:false});
   else if(ses.mode==='learn')grade(ses.u,ses.sid,c,it.first?r.ok:false,ms,'learn');
   keepTime();save();render();if(c.kind==='text'||c.way)if(c.lang==='fr'&&ses.ans)say(c.say,c.lang)}
+function timeUp(u,sid){var m=minsFor(u,sid);if(!m)return false;keepTime();var n=timing(u,sid).now;return n.r+n.c+n.l>=m*60}
 function next(){if(!ses)return;if(ses.phase==='intro'){ses.introI++;if(ses.introI>=ses.intro.length){ses.phase='quiz';ses.i=0;prepare()}entering=true;render();window.scrollTo(0,0);hear();return}
-  ses.i++;if(ses.i>=ses.queue.length){ses.secs=clockOff();ses.fun=celebrate(ses.u,ses.sid);go('summary',{u:ses.u,sid:ses.sid});if(ses.fun)confetti(ses.fun.lvl);syncSoon();return}prepare();entering=true;render();window.scrollTo(0,0);hear()}
+  ses.i++;
+  /* a Review that is part of the day's plan ends when the day's time does; one she chose to do on top runs to its end */
+  if(ses.planned&&ses.mode!=='learn'&&ses.i<ses.queue.length&&timeUp(ses.u,ses.sid)){
+    ses.cut=ses.queue.slice(ses.i).some(function(x){return x.first});ses.queue.length=ses.i;ses.total=ses.queue.filter(function(x){return x.first}).length}
+  if(ses.i>=ses.queue.length){ses.secs=clockOff();ses.fun=celebrate(ses.u,ses.sid);go('summary',{u:ses.u,sid:ses.sid});if(ses.fun)confetti(ses.fun.lvl);syncSoon();return}prepare();entering=true;render();window.scrollTo(0,0);hear()}
 /* a listening card speaks as it appears */
 function nowCard(){return ses.phase==='intro'?ses.intro[ses.introI]:ses.queue[ses.i].c}
 function hear(){var c=ses&&nowCard();if(c&&c.way==='hear'&&!ses.ans)say(c.say,c.lang)}
@@ -825,6 +831,7 @@ function viewSummary(){
   if(!ses)return viewSubject();
   var c=counts(ses.u,ses.sid,picked(ses.u,ses.sid)),title=STEP[ses.mode]+' done';
   var h=top(title,'subject')+'<div class="stack">'+prizeHTML(fun()&&ses.fun,ses.sid,'<div class="big">'+ses.right+'<span style="font-size:28px"> / '+ses.total+'</span></div><p class="sub">right first time</p><p style="margin-top:10px">This took <b>'+mins(ses.secs||0)+'</b>.</p>')+dayTimes(ses.u);
+  if(ses.cut)h+='<p class="note">That is your time for '+esc(subjName(ses.sid))+' today. The rest can wait.</p>';
   if(ses.misses.length){h+='<h2>Worth another look</h2><div class="list">'+ses.misses.map(function(m){return '<div><div class="grow">'+m.q+'</div><div><b>'+m.show+'</b></div></div>'}).join('')+'</div>';
     if(ses.mode==='check')h+='<p class="sub">These move to Learn, where each is explained before you try it again.</p>'}
   var pl=plan(ses.u,ses.sid,picked(ses.u,ses.sid)),more=c.due?'review':c.unseen?'check':c.learn?'learn':'',todo=toDo(user(ses.u)).filter(function(x){return x!==ses.sid});
@@ -1013,30 +1020,32 @@ function magAct(a,id,b){
    Files, in the private store only: sessions/<person>/<id>/ holds
      session.json   {v, id, kind, code, title, made, minutes, need, intro, typed, open, sheet:{pages:[{n, q:[part ids]}]}, media,
                      questions:[{n, q, img, alt, marks, parts:[{id, q, pre, post, accept, any, words, choose, mark, show, how}]}]}
-                    or, for violin, items:[{id, what, how, minutes, speed:{note, from, to, step}, bars:[first, last]}]
+                    or, for violin, items:[{id, what, how, minutes, speed:{note, from, to, step}, bars:[first, last], ask:[{id, q, choose}], record:{what, max}, img, alt}], ask
      answers.json   written here once it is sent: {sent, t0, secs, q:{question: seconds}, typed:{part: {a, r, t}},
-                     pages:{n: {f: photo, t} or {skip, t}}, did:{item: {d, s, b, t}}}. r: right, form, wrong or blank
+                     pages:{n: {f: photo, t} or {skip, t}}, did:{item: {d, s, b, t}},
+                    recs:{item: {f, n: seconds, t}}, ask:{question: {a, t}}}. r: right, form, wrong or blank
      p<n>-<x>.jpg   one photo for each page; a retake is a new file
-     marks.json     Claude's marking: {v, t, status: marked or retake, say, retake:{n: {f, why}}, items:{part: {ans, work, note}},
-                     cards:[maths cards to bring back]}
+     r<item>-<x>.m4a  one recording for an item that asks for it
+     sheet.pdf      the answer sheet to print
+     marks.json     after Claude has read the pages: {v, t, status: marked or retake, retake:{n: {f, why}}, cards:[maths cards to
+                     bring back]}. What Claude made of the written work goes to a parent, and is never shown here
    SIDX[person][id] = {what the lists need, m: marks}. S.sess[person][id] is the work so far; photos wait in the card store
    until they are sent, which only happens after she taps Send. */
 var SIDX={}, CUR=null, shotAt=null, sessSave=0, SYMS=['/',':','−','√','²',',','(',')'], PAUSE=6e5;
-function SR(u,id){var a=S.sess||(S.sess={}),b=a[u]||(a[u]={});return b[id]||(b[id]={typed:{},pages:{},did:{},q:{}})}
+function SR(u,id){var a=S.sess||(S.sess={}),b=a[u]||(a[u]={});return b[id]||(b[id]={typed:{},pages:{},did:{},recs:{},ask:{},q:{}})}
 function sessRec(u,id){return ((S.sess||{})[u]||{})[id]||null}
 function sessIds(u){return Object.keys(SIDX[u]||{}).filter(function(id){return !(SIDX[u][id].open>today())}).sort(function(a,b){var x=SIDX[u][a],y=SIDX[u][b];return x.made<y.made?1:x.made>y.made?-1:a<b?1:-1})}
 /* pages to photograph again: Claude could not read them, or the photo was lost before it was sent */
 function retakes(u,id){var r=sessRec(u,id),m=(SIDX[u][id]||{}).m,o=[];if(!r||!r.sent)return o;
   Object.keys(r.pages).forEach(function(n){var p=r.pages[n],w=m&&m.retake&&m.retake[n];if(p.lost)o.push({n:n,why:'The photo did not reach us.'});else if(w&&w.f===p.f)o.push({n:n,why:w.why||'It was hard to read.'})});return o}
-function sessState(u,id){var r=sessRec(u,id),m=SIDX[u][id].m;
-  if(!r||!r.sent)return r&&r.t0?'part':'new';if(retakes(u,id).length)return 'retake';
-  return m&&m.status==='marked'&&(S.sessSeen||{})[u+'/'+id]!==m.t?'marked':'done'}
+function sessState(u,id){var r=sessRec(u,id);
+  if(!r||!r.sent)return r&&r.t0?'part':'new';if(retakes(u,id).length)return 'retake';return 'done'}
 function sessTouch(u,id){M.sess[u+'/'+id]=1;saveM();save()}
 function sessKind(x){return x.kind==='violin'?'Violin':'Maths'}
 function sessArt(x){return palFor(x.kind==='violin'?'music':'maths')}
 function sessBtn(u,id){var x=SIDX[u][id],st=sessState(u,id),r=retakes(u,id);
-  var line={'new':'About '+x.minutes+' minutes'+(x.code?' · you need answer sheet '+esc(x.code):''),part:'Started. Carry on where you left off',retake:(r.length===1?'Page '+r[0].n+' needs':r.length+' pages need')+' another photo',marked:'Your working has been read. Have a look',done:'Done ✓'}[st];
-  return '<button class="mode'+(st==='done'?'':' main')+'" data-act="sessopen" data-id="'+esc(id)+'"><span class="n">'+(fun()?art(sessArt(x),'',' style="width:48px;height:48px;margin:0 auto"'):x.kind==='violin'?'♪':'✎')+'</span><span><b>'+sessKind(x)+' session: '+esc(x.title)+'</b><small>'+line+'</small></span><span class="go">›</span></button>'}
+  var line={'new':'About '+x.minutes+' minutes'+(x.code?' · you need answer sheet '+esc(x.code):''),part:'Started. Carry on where you left off',retake:(r.length===1?'Page '+r[0].n+' needs':r.length+' pages need')+' another photo',done:'Done ✓'}[st];
+  return '<button class="mode'+(st==='done'?'':' main')+'" data-act="sessopen" data-id="'+esc(id)+'"><span class="n">'+(fun()?art(sessArt(x),'',' style="width:48px;height:48px;margin:0 auto"'):x.kind==='violin'?'♪':'✎')+'</span><span><b>'+(x.made===today()&&st!=='done'?'Today’s '+sessKind(x).toLowerCase()+' session':sessKind(x)+' session')+': '+esc(x.title)+'</b><small>'+line+'</small></span><span class="go">›</span></button>'}
 function sessHome(u,top){var ids=sessIds(u),now=ids.filter(function(i){return sessState(u,i)!=='done'});
   if(top)return now.slice(-3).map(function(i){return sessBtn(u,i)}).join('');
   return ids.length>now.length?'<button class="mode" data-act="sesslist"><span class="n">'+ids.length+'</span><span><b>My sessions</b><small>Look back at your longer maths and violin sessions.</small></span><span class="go">›</span></button>':''}
@@ -1044,8 +1053,8 @@ function viewSessList(){return top('My sessions','subjects')+'<div class="stack"
 
 async function openSess(u,id){var j=null;try{j=await storeGet('sess-'+u+'~'+id+'.json')}catch(e){}
   if(!j){msg('sessmsg','');V.note='That session has not finished downloading. Connect to the internet and try again.';render();return}
-  CUR={u:u,id:id,s:j};var st=sessState(u,id);
-  go(j.kind==='violin'&&st!=='new'&&st!=='done'?'sessvio':st==='done'||st==='marked'||st==='retake'?'sessres':'sess',{u:u})}
+  CUR={u:u,id:id,s:j,pdf:null};shotAt=null;aud=null;var me=CUR;storeBlob(sheetName(u,id)).then(function(b){if(b&&CUR===me){me.pdf=new File([b],'Answer sheet '+(j.code||'')+'.pdf',{type:'application/pdf'});if(V.name==='sess')render()}}).catch(function(){});var st=sessState(u,id);
+  go(j.kind==='violin'&&st!=='new'&&st!=='done'?'sessvio':st==='done'||st==='retake'?'sessres':'sess',{u:u})}
 function parts(){return [].concat.apply([],CUR.s.questions.map(function(q){return q.parts}))}
 function pageOf(id){var ps=CUR.s.sheet.pages;for(var i=0;i<ps.length;i++)if(ps[i].q.indexOf(id)>=0)return ps[i].n;return ps[0].n}
 function typing(p){return p.mark!==false&&CUR.s.typed!==false&&!S.settings.noTyping}
@@ -1078,9 +1087,10 @@ function checkPart(p,given){
 function viewSess(){
   if(!CUR)return viewSubjects();var s=CUR.s,r=sessRec(CUR.u,CUR.id),vio=s.kind==='violin',n=vio?0:s.sheet.pages.length,li=function(x){return '<li>'+x+'</li>'};
   var need=s.need||(vio?[]:['Answer sheet '+s.code+' ('+many(n,'page')+')','Pencil and rubber']);
-  return top(sessKind(s)+' session','subjects','About '+s.minutes+' minutes')+'<div class="stack"><div class="card today stack">'+(fun()?art(sessArt(s)):'')+'<h2>'+esc(s.title)+'</h2>'+(s.intro?'<p>'+esc(s.intro)+'</p>':'')
+  return top(sessKind(s)+' session','subjects','About '+s.minutes+' minutes')+'<div class="stack"><div class="card today stack">'+(fun()?art(sessArt(s)):'')+'<h2>'+esc(s.title)+'</h2>'+(s.focus?'<p class="sub">Mostly about: '+esc(s.focus)+'</p>':'')+(s.intro?'<p>'+esc(s.intro)+'</p>':'')
     +(need.length?'<div><h3>You need</h3><ul class="how">'+need.map(function(x){return li(esc(x))}).join('')+'</ul></div>':'')+'</div>'
-    +'<div class="card"><h2>What to do</h2><ol class="how">'+(vio?li('Play each thing on the list.')+li('Tap what you did, the fastest speed that stayed steady, and the hardest bar.')+li('Tap <b>Finish</b> at the end.')
+    +(vio?'':'<div class="card stack"><h2>First, the answer sheet</h2>'+(CUR.pdf?'<p class="sub">Tap the button, choose <b>Print</b>, pick the printer, then print on both sides.</p><button class="btn ghost" data-act="sessprint">Print answer sheet</button>':'<p class="sub">The sheet to print has not arrived on this iPad yet.</p>')+'<p class="sub center" id="sessmsg" role="status"></p></div>')
+    +'<div class="card"><h2>What to do</h2><ol class="how">'+(vio?li('Play each thing on the list.')+li('Tap what you did, the fastest speed that stayed steady, and the hardest bar.')+(s.items.some(function(x){return x.record})?li('Where it asks for a recording, tap <b>Record</b> and play. The iPad may ask to use the microphone: tap <b>Allow</b>.'):'')+li('Tap <b>Finish</b> at the end.')
       :li('Read each question here.')+li('Write your working on the sheet, in the space with <b>the same number</b>. Show every step.')+li('Write the answer in its box'+(s.typed!==false&&!S.settings.noTyping?', and type it here too':'')+'.')+li('At the end, take a photo of each page. Only the page, please: no faces and no names.'))+'</ol></div>'
     +'<button class="btn" data-act="sessgo">'+(r&&r.t0?'Carry on':'Start')+'</button><p class="sub center">You can stop and come back. Your answers are kept.</p></div>'}
 function viewSessQ(){
@@ -1128,42 +1138,85 @@ async function keepShot(){
   keeping=false;if(old&&old.w&&old.f)cropDrop(photoName(CUR.u,CUR.id,old.f));
   r.pages[n]={f:f,w:1,t:Date.now()};shotAt=null;
   if(r.sent){sessTouch(CUR.u,CUR.id);go('sessres',{u:CUR.u});syncSoon()}else{save();go('sessend',{u:CUR.u})}}
-function sendSess(){var r=rec(),c=CUR;if(r.sent)return;sessClock();
+function sendSess(){var r=rec(),c=CUR;if(r.sent)return;if(aud&&aud.blob){msg('recmsg-'+aud.id,'Keep this recording first, or record it again.');var rb=document.getElementById('recmsg-'+aud.id);if(rb)rb.scrollIntoView({block:'center'});return}sessClock();
   if(c.s.kind!=='violin')parts().forEach(function(p){if(typing(p)){var t=r.typed[p.id]||(r.typed[p.id]={a:'',t:Date.now()});t.r=checkPart(p,t.a)}});
   r.secs=Math.round(r.secs||0);Object.keys(r.q).forEach(function(k){r.q[k]=Math.round(r.q[k])});r.sent=Date.now();
   c.fun=celebrate(c.u,c.s.kind==='violin'?'music':'maths',false,true);sessTouch(c.u,c.id);go('sessres',{u:c.u});if(c.fun)confetti(2);syncSoon()}
 
 function viewSessRes(){
-  if(!CUR)return viewSubjects();var s=CUR.s,u=CUR.u,id=CUR.id,r=rec(),m=(SIDX[u]&&SIDX[u][id]||{}).m,again=retakes(u,id),vio=s.kind==='violin',marked=m&&m.status==='marked',it=m&&m.items||{};
-  if(marked&&(S.sessSeen||{})[u+'/'+id]!==m.t){(S.sessSeen||(S.sessSeen={}))[u+'/'+id]=m.t;save()}
+  if(!CUR)return viewSubjects();var s=CUR.s,u=CUR.u,id=CUR.id,r=rec(),again=retakes(u,id),vio=s.kind==='violin';
   var h=top(s.title,'subjects')+'<div class="stack">';
   again.forEach(function(a){h+='<div class="card stack today"><h2>Page '+esc(a.n)+' needs another photo</h2><p>'+esc(a.why)+'</p>'+photoBtn('Take page '+esc(a.n)+' again',true,'',a.n)+'</div>'});if(again.length)h+='<p class="sub center" id="sessmsg" role="status"></p>';
-  if(vio){h+=prizeHTML(fun()&&CUR.fun,'music','<div class="big">'+Object.keys(r.did).filter(function(k){return r.did[k].d}).length+'<span style="font-size:28px"> / '+s.items.length+'</span></div><p class="sub">things practised</p>')}
+  if(vio){h+=prizeHTML(fun()&&CUR.fun,'music','<div class="big">'+Object.keys(r.did).filter(function(k){return r.did[k].d}).length+'<span style="font-size:28px"> / '+s.items.length+'</span></div><p class="sub">things practised</p>')+'<p class="note" role="status">'+(M.sess[u+'/'+id]?'Saved on this iPad. It sends by itself when there is internet.':'Your work has been sent ✓')+'</p>'}
   else{
-    /* Claude's mark wins where there is one, as with answers only written on the sheet */
-    var res=function(p){var x=it[p.id]&&it[p.id].ans;return x&&x!=='unread'?x:typing(p)||r.typed[p.id]?(r.typed[p.id]||{}).r||'':''},all=parts(),n=all.filter(res),ok=n.filter(function(p){return res(p)==='right'}).length;
+    var res=function(p){return (r.typed[p.id]||{}).r||''},all=parts(),n=all.filter(res),ok=n.filter(function(p){return res(p)==='right'}).length;
     h+=prizeHTML(fun()&&CUR.fun,'maths',n.length?'<div class="big">'+ok+'<span style="font-size:28px"> / '+n.length+'</span></div><p class="sub">answers right</p>':'<h2>Sent</h2>');
-    h+='<p class="note" role="status">'+(M.sess[u+'/'+id]?'Saved on this iPad. Your photos send by themselves when there is internet.':'Your photos have been sent ✓')+(marked?'':again.length?'':' Your working will be read later. Look here again tomorrow.')+'</p>';
-    if(marked&&m.say)h+='<div class="card"><h2>About your working</h2><p style="margin-top:8px">'+esc(m.say)+'</p></div>';
-    h+='<h2>Your answers</h2>'+all.map(function(p){var v=res(p),t=r.typed[p.id],k=it[p.id]||{};
-      return '<div class="fb '+(v==='right'?'ok':v?'no':'')+'" style="margin:0'+(v?'':';border:2px solid var(--line)')+'"><h3>'+esc(p.id)+' · '+({right:'Correct',form:'Nearly',wrong:'Not quite',blank:'No answer'}[v]||'Being read from your sheet')+'</h3>'+(t&&t.a?'<div>Your answer: <b>'+esc(t.a)+'</b></div>':'')+(v==='form'?'<div>That is the right value. It needed to be in a different form.</div>':'')+(v!=='right'&&p.show?'<div>The answer is</div><div class="ans">'+p.show+'</div>':'')+(k.note?'<p class="found" style="margin-top:8px">'+esc(k.note)+'</p>':'')+(p.how?'<details'+(v==='right'||!v?'':' open')+'><summary>How to do it</summary><div>'+p.how+'</div></details>':'')+'</div>'}).join('')}
+    h+='<p class="note" role="status">'+(M.sess[u+'/'+id]?'Saved on this iPad. Your work sends by itself when there is internet.':'Your work has been sent ✓')+'</p>';
+    /* a missed question is worth another go on paper, so its answer stays folded away */
+    h+='<h2>Your answers</h2>'+(ok<n.length?'<p class="sub">For any you missed, have another go on paper before you open the answer.</p>':'')+all.map(function(p){var v=res(p),t=r.typed[p.id],good=v==='right';
+      return '<div class="fb '+(good?'ok':v?'no':'')+'" style="margin:0'+(v?'':';border:2px solid var(--line)')+'"><h3>'+esc(p.id)+' · '+({right:'Correct',form:'Nearly',wrong:'Not quite',blank:'No answer'}[v]||'Written on your sheet')+'</h3>'+(t&&t.a?'<div>Your answer: <b>'+esc(t.a)+'</b></div>':'')+(v==='form'?'<div>That is the right value. It needed to be in a different form.</div>':'')+(p.show||p.how?'<details><summary>'+(good?'How to do it':'See the answer')+'</summary>'+(good?'':'<div class="ans">'+p.show+'</div>')+'<div>'+(p.how||'')+'</div></details>':'')+'</div>'}).join('')}
   return h+'<p class="sub center">This took '+mins(r.secs||0)+'.</p><button class="btn" data-act="subjects">Done</button></div>'}
 
+function askHTML(l){var r=rec();return (l||[]).map(function(q){var id=esc(q.id),g=(r.ask[q.id]||{}).a||'';
+  return '<div role="group"><label for="q-'+id+'">'+esc(q.q)+'</label>'+(q.choose?'<div class="row">'+q.choose.map(function(o,k){return '<button class="btn sm'+(g===o?'':' ghost')+'" data-act="vioask" data-id="'+id+'" data-n="'+esc(o)+'" aria-pressed="'+(g===o)+'">'+esc(o)+'</button>'}).join('')+'</div>':'<input class="sa" id="q-'+id+'" data-ask="'+id+'" type="text" maxlength="300" autocomplete="off" value="'+esc(g)+'">')+'</div>'}).join('')}
 function viewSessVio(){
   if(!CUR)return viewSubjects();var s=CUR.s,r=rec(),n=s.items.filter(function(x){return (r.did[x.id]||{}).d}).length;
   return top(s.title,'sessstop',n+' of '+s.items.length)+'<div class="stack">'+s.items.map(function(x){var g=r.did[x.id]||{},id=esc(x.id),sp='';
     if(x.speed)for(var v=x.speed.from;v<=x.speed.to;v+=x.speed.step||4)sp+='<button class="btn sm'+(g.s===v?'':' ghost')+'" data-act="viospeed" data-id="'+id+'" data-n="'+v+'" aria-pressed="'+(g.s===v)+'">'+v+'</button>';
     return '<div class="card stack'+(g.d?' did':'')+'"><div class="row"><div class="grow"><h2>'+esc(x.what)+'</h2><p class="sub">'+[x.minutes?many(x.minutes,'minute'):'',esc(x.how||'')].filter(Boolean).join(' · ')+'</p></div><button class="btn sm'+(g.d?'':' ghost')+'" data-act="viodid" data-id="'+id+'" aria-pressed="'+!!g.d+'">'+(g.d?'Did it ✓':'Did it')+'</button></div>'
+      +(x.img&&s.media&&s.media[x.img]?'<img class="fig" alt="'+esc(x.alt||'Music')+'" src="'+esc(s.media[x.img])+'">':'')+(x.record?recHTML(x):'')
       +(g.d&&sp?'<div><label>Fastest speed that stayed steady ('+esc(x.speed.note||'♩')+' =)</label><div class="row">'+sp+'</div></div>':'')
-      +(g.d&&x.bars?'<div><label for="b-'+id+'">Hardest bar ('+x.bars[0]+' to '+x.bars[1]+')</label><input class="sa" id="b-'+id+'" data-bar="'+id+'" type="text" inputmode="numeric" maxlength="12" autocomplete="off" style="max-width:160px" value="'+esc(g.b||'')+'"></div>':'')+'</div>'}).join('')
-    +'<button class="btn" data-act="sesssend"'+(n?'':' disabled')+'>Finish</button></div>'}
+      +(g.d&&x.bars?'<div><label for="b-'+id+'">Hardest bar ('+x.bars[0]+' to '+x.bars[1]+')</label><input class="sa" id="b-'+id+'" data-bar="'+id+'" type="text" inputmode="numeric" maxlength="12" autocomplete="off" style="max-width:160px" value="'+esc(g.b||'')+'"></div>':'')+(g.d?askHTML(x.ask):'')+'</div>'}).join('')
+    +(s.ask&&s.ask.length?'<div class="card stack"><h2>At the end</h2>'+askHTML(s.ask)+'</div>':'')
+    +'<button class="btn" data-act="sesssend"'+(n&&!(aud&&aud.mr)?'':' disabled')+'>Finish and send</button></div>'}
+
+/* recordings: sound only, made here or chosen from Files. aud is the one in hand: {id, mr} while it records, then {id, blob, url} */
+var aud=null, MAXREC=20e6, recTick=0;
+function mmss(s){s=Math.round(s);return Math.floor(s/60)+':'+pad2(s%60)}
+function recHTML(x){
+  var id=esc(x.id),g=rec().recs[x.id],mine=aud&&aud.id===x.id,h='<div class="recbox stack"><p><b>Record:</b> '+esc(x.record.what)+'</p>';
+  if(mine&&aud.mr)h+='<button class="btn danger" data-act="viostop">■ Stop <span id="rect">'+mmss((Date.now()-aud.t0)/1000)+'</span></button>';
+  else if(mine&&aud.blob)h+='<audio controls src="'+aud.url+'"></audio><div class="typego" style="margin:0"><button class="btn ghost" data-act="viorec" data-id="'+id+'">Record again</button><button class="btn" data-act="viokeep">Keep this one</button></div>';
+  else h+=(g?'<p>Recorded ✓'+(g.n?' '+mmss(g.n):'')+'</p>':'')+'<div class="row"><button class="btn sm'+(g?' ghost':'')+'" data-act="viorec" data-id="'+id+'"'+(aud&&aud.mr?' disabled':'')+'>● '+(g?'Record again':'Record')+'</button><label class="btn sm ghost">Choose a recording<input type="file" accept="audio/*" data-audio="'+id+'"></label></div>';
+  return h+(mine||!aud?'<p class="sub" id="recmsg-'+id+'" role="status">'+(mine&&aud.say||'')+'</p>':'')+'</div>'}
+function audioOff(){clearInterval(recTick);if(!aud)return;var a=aud;if(a.stream)a.stream.getTracks().forEach(function(t){t.stop()});if(a.lock)a.lock.release().catch(function(){});a.stream=a.lock=null}
+function dropAud(){var a=aud;audioOff();aud=null;if(a&&a.url)URL.revokeObjectURL(a.url)}
+async function startRec(id){
+  if(aud&&(aud.mr||aud.wait))return;dropAud();var x=CUR.s.items.filter(function(i){return i.id===id})[0],me=aud={id:id,wait:true};if(player)player.pause();
+  try{me.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    if(aud!==me||V.name!=='sessvio'){me.stream.getTracks().forEach(function(t){t.stop()});return}
+    var type=['audio/mp4','audio/webm'].filter(function(t){return MediaRecorder.isTypeSupported(t)})[0],mr=new MediaRecorder(me.stream,Object.assign({audioBitsPerSecond:96000},type?{mimeType:type}:{})),bits=[];
+    mr.ondataavailable=function(e){if(e.data&&e.data.size)bits.push(e.data)};
+    mr.onstop=function(){me.n=(Date.now()-me.t0)/1000;me.mr=null;if(aud!==me)return;audioOff();me.blob=new Blob(bits,{type:mr.mimeType||type||'audio/mp4'});me.say=me.blob.size<2000?'That recording is empty. Try again.':'Listen back, then keep it.';
+      if(me.blob.size<2000)me.blob=null;else me.url=URL.createObjectURL(me.blob);if(V.name==='sessvio')render()};
+    me.wait=false;me.mr=mr;me.t0=Date.now();mr.start(1000);render();
+    recTick=setInterval(function(){var s=(Date.now()-me.t0)/1000;msg('rect',mmss(s));if(s>=Math.min(x.record.max||5,6)*60)stopRec()},500);
+    if(navigator.wakeLock)navigator.wakeLock.request('screen').then(function(l){if(aud===me&&me.mr)me.lock=l;else l.release()}).catch(function(){})
+  }catch(e){audioOff();me.wait=false;me.mr=null;me.say=e&&e.name==='NotAllowedError'?'The microphone is switched off for this app. Tap Record again and choose Allow, or ask a parent.':'The microphone did not start. You can record in Voice Memos and choose the recording here.';if(aud===me&&V.name==='sessvio')render()}}
+function stopRec(){if(aud&&aud.mr&&aud.mr.state!=='inactive')aud.mr.stop()}
+function pickAudio(f,id){if(!f||(aud&&aud.mr))return;dropAud();aud={id:id};if(f.size>MAXREC)aud.say='That recording is too long to send. Record just the part it asks for.';else{aud.blob=f;aud.url=URL.createObjectURL(f);aud.say='Listen back, then keep it.'}render()}
+async function keepRec(){
+  if(keeping||!aud||!aud.blob)return;keeping=true;var r=rec(),a=aud,c=CUR,old=r.recs[a.id],ty=a.blob.type,ext=/webm/.test(ty)?'webm':/wav/.test(ty)?'wav':/mpeg|mp3/.test(ty)?'mp3':'m4a',f='r'+String(a.id).replace(/[^a-z0-9]/gi,'')+'-'+Date.now().toString(36)+'.'+ext,name=photoName(c.u,c.id,f);
+  try{await storeBlob(name,a.blob);var back=await storeBlob(name);if(!back||back.size!==a.blob.size)throw 0}catch(e){keeping=false;a.say='This iPad could not save the recording. Show a parent.';render();return}
+  keeping=false;if(old&&old.w)cropDrop(photoName(c.u,c.id,old.f));r.recs[a.id]={f:f,n:Math.round(a.n||0),w:1,t:Date.now()};var g=r.did[a.id]||(r.did[a.id]={});g.d=1;g.t=Date.now();save();if(aud===a)dropAud();if(V.name==='sessvio')render()}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')stopRec()});
+
+/* files kept whole: the sheet to print, and recordings waiting to be sent */
+function sheetName(u,id){return 'sheet-'+u+'~'+id+'.pdf'}
+async function storeBlob(f,b){var c=await caches.open(STORE);if(b){await c.put(storeURL(f),new Response(b,{headers:{'Content-Type':b.type||'application/octet-stream'}}));return b}var r=await c.match(storeURL(f));return r?r.blob():null}
+function b64of(b){return new Promise(function(ok,no){var rd=new FileReader();rd.onload=function(){ok(rd.result.split(',')[1])};rd.onerror=no;rd.readAsDataURL(b)})}
+/* a web page cannot print by itself, so this opens the iPad's share sheet, which has Print in it */
+function printSheet(){var f=CUR&&CUR.pdf;if(!f)return;
+  if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(function(e){if(e&&e.name!=='AbortError')msg('sessmsg','That did not open. Close the app, open it again and try once more.')});return}
+  var a=document.createElement('a'),url=URL.createObjectURL(f);a.href=url;a.download=f.name;a.click();setTimeout(function(){URL.revokeObjectURL(url)},6e4);msg('sessmsg','Saved as a file. Open it to print.')}
 
 function sessAct(a,id,b){
   var r=CUR&&rec();
+  if(aud&&!aud.mr&&!/^vio/.test(a)&&a!=='sesssend')dropAud();
   if(a==='sessopen')openSess(V.u,id)
   else if(a==='sesslist')go('sesslist',{u:V.u})
   else if(a==='sessgo'){if(!r.t0)r.t0=Date.now();CUR.last=Date.now();save();go(CUR.s.kind==='violin'?'sessvio':'sessq',{u:CUR.u})}
-  else if(a==='sessstop'){keepSess();go('subjects',{u:CUR.u})}
+  else if(a==='sessstop'){if(aud&&aud.mr){msg('recmsg-'+aud.id,'Tap Stop first.');return}keepSess();go('subjects',{u:CUR.u})}
   else if(a==='sessback')go('sessq',{u:CUR.u})
   else if(a==='sessres')go('sessres',{u:CUR.u})
   else if(a==='sessend'){keepSess();go('sessend',{u:CUR.u})}
@@ -1174,20 +1227,25 @@ function sessAct(a,id,b){
   else if(a==='sessunshot'){shotAt=null;go(r.sent?'sessres':'sessend',{u:CUR.u})}
   else if(a==='sesskeep')keepShot()
   else if(a==='sesssend')sendSess()
+  else if(a==='sessprint')printSheet()
+  else if(a==='viorec')startRec(id)
+  else if(a==='viostop')stopRec()
+  else if(a==='viokeep')keepRec()
+  else if(a==='vioask'){r.ask[id]={a:(r.ask[id]||{}).a===b.dataset.n?'':b.dataset.n,t:Date.now()};save();render()}
   else if(a==='viodid'||a==='viospeed'){var g=r.did[id]||(r.did[id]={});if(a==='viodid')g.d=g.d?0:1;else g.s=+b.dataset.n;g.t=Date.now();save();render()}}
 function sessInput(el){
-  var r=rec();if(r.sent)return;if(el.dataset.part)r.typed[el.dataset.part]={a:el.value.trim(),t:Date.now()};else{var g=r.did[el.dataset.bar]||(r.did[el.dataset.bar]={});g.b=el.value.trim();g.t=Date.now()}
+  var r=rec();if(r.sent)return;if(el.dataset.part)r.typed[el.dataset.part]={a:el.value.trim(),t:Date.now()};else if(el.dataset.ask)r.ask[el.dataset.ask]={a:el.value.trim(),t:Date.now()};else{var g=r.did[el.dataset.bar]||(r.did[el.dataset.bar]={});g.b=el.value.trim();g.t=Date.now()}
   clearTimeout(sessSave);sessSave=setTimeout(keepSess,500)}
 var symBox=null;
 app.addEventListener('focusin',function(e){if(e.target.classList.contains('sa'))symBox=e.target});
 function sym(x){var b=symBox&&document.contains(symBox)?symBox:app.querySelector('.sa');if(!b)return;b.setRangeText(x,b.selectionStart,b.selectionEnd,'end');b.focus();sessInput(b)}
 function parentSess(u){var ids=sessIds(u);if(!ids.length)return '';
-  return '<h2>Sessions</h2><div class="scroll"><table><thead><tr><th>Session</th><th>Sent</th><th class="num">Right</th><th class="num">Time</th></tr></thead><tbody>'+ids.slice(0,12).map(function(i){var x=SIDX[u][i],r=sessRec(u,i)||{typed:{}},it=x.m&&x.m.items||{},all={};Object.keys(r.typed).forEach(function(k){if(r.typed[k].r)all[k]=r.typed[k].r});Object.keys(it).forEach(function(k){if(it[k].ans&&it[k].ans!=='unread')all[k]=it[k].ans});var ks=Object.keys(all);
+  return '<h2>Sessions</h2><div class="scroll"><table><thead><tr><th>Session</th><th>Sent</th><th class="num">Right</th><th class="num">Time</th></tr></thead><tbody>'+ids.slice(0,12).map(function(i){var x=SIDX[u][i],r=sessRec(u,i)||{typed:{}},all={};Object.keys(r.typed).forEach(function(k){if(r.typed[k].r)all[k]=r.typed[k].r});var ks=Object.keys(all);
     return '<tr><td>'+esc(x.title)+'</td><td>'+(r.sent?ago(r.sent):r.t0?'Started':'Not started')+'</td><td class="num">'+(r.sent&&ks.length?ks.filter(function(k){return all[k]==='right'}).length+' of '+ks.length:'')+'</td><td class="num">'+(r.sent?short(r.secs||0):'')+'</td></tr>'}).join('')+'</tbody></table></div>'}
 
 /* ---------- sessions: sync ---------- */
-function mergeSess(a,b){a=a||{};b=b||{};var o={typed:{},pages:{},did:{},q:{}};
-  ['typed','pages','did'].forEach(function(k){[a,b].forEach(function(x){var f=x[k]||{};Object.keys(f).forEach(function(i){var n=f[i],c=o[k][i];if(!c||(n.t||0)>(c.t||0)||((n.t||0)===(c.t||0)&&canon(n)>canon(c)))o[k][i]=n})})});
+function mergeSess(a,b){a=a||{};b=b||{};var o={typed:{},pages:{},did:{},recs:{},ask:{},q:{}};
+  ['typed','pages','did','recs','ask'].forEach(function(k){[a,b].forEach(function(x){var f=x[k]||{};Object.keys(f).forEach(function(i){var n=f[i],c=o[k][i];if(!c||(n.t||0)>(c.t||0)||((n.t||0)===(c.t||0)&&canon(n)>canon(c)))o[k][i]=n})})});
   [a,b].forEach(function(x){Object.keys(x.q||{}).forEach(function(i){o.q[i]=Math.max(o.q[i]||0,x.q[i])})});
   o.secs=Math.max(a.secs||0,b.secs||0);o.i=Math.max(a.i||0,b.i||0);
   ['t0','sent'].forEach(function(k){var v=[a[k],b[k]].filter(Boolean);if(v.length)o[k]=Math.min.apply(0,v)});return o}
@@ -1202,8 +1260,10 @@ async function pullSess(t,feed){
     if(!j||j.v!==1)continue;
     if(mk){if(!at[id])continue;at[id].m=j;bringBack(u,id,j)}
     else{if(!(j.kind==='violin'?Array.isArray(j.items):Array.isArray(j.questions)&&j.sheet))continue;
-      await storePut('sess-'+u+'~'+id+'.json',j);at[id]={title:j.title,kind:j.kind,code:j.code||'',minutes:j.minutes,made:j.made||'',open:j.open||'',m:at[id]&&at[id].m}}
+      await storePut('sess-'+u+'~'+id+'.json',j);at[id]={title:j.title,kind:j.kind,code:j.code||'',minutes:j.minutes,sheet:at[id]&&at[id].sheet,made:j.made||'',open:j.open||'',m:at[id]&&at[id].m}}
     M.shas[path]=t[path];n++}
+  for(var su in SIDX)for(var si in SIDX[su]){var sp='sessions/'+su+'/'+si+'/sheet.pdf',nowS=t[sp],e0=SIDX[su][si];if(!nowS||e0.sheet===nowS||(sessRec(su,si)||{}).sent)continue;
+    await storeBlob(sheetName(su,si),await blob(nowS,true));e0.sheet=nowS;n++;if(CUR&&CUR.u===su&&CUR.id===si&&V.name==='sess')openSess(su,si)}
   Object.keys(SIDX).forEach(function(u){Object.keys(SIDX[u]).forEach(function(id){if(!seen[u+'/'+id]){delete SIDX[u][id];n++}})});
   if(n)await storePut('sessions.json',SIDX)}
 /* cards behind a mistake come back for Review today, once for each marking */
@@ -1215,14 +1275,14 @@ async function pushSess(u,t){
     for(var tries=0;tries<4&&!done;tries++){
       var sha=t[path],r=sessRec(u,id);if(M.sess[k]&&(!r||!r.sent)){delete M.sess[k];saveM()}
       if(!M.sess[k]&&(!sha||sha===M.shas[path])){done=true;break}
-      if(M.sess[k])for(var n in r.pages){var p=r.pages[n];if(!p.w)continue;var name=photoName(u,id,p.f),c=await storeGet(name);
-        if(c){if(!t[dir+p.f])try{await put(dir+p.f,'','',c.jpg.split(',')[1])}catch(e){if(e.status!==422||!(await tree())[dir+p.f])throw e}await cropDrop(name);delete p.w}
-        else if(r.pages[n]===p)r.pages[n]=t[dir+p.f]?{f:p.f,t:p.t}:{lost:1,t:Date.now()};
+      if(M.sess[k])for(var set of [r.pages,r.recs])for(var n in set){var p=set[n];if(!p.w)continue;var name=photoName(u,id,p.f),c=set===r.pages?await storeGet(name):await storeBlob(name);
+        if(c){if(!t[dir+p.f])try{await put(dir+p.f,'','',c.jpg?c.jpg.split(',')[1]:await b64of(c))}catch(e){if(e.status!==422||!(await tree())[dir+p.f])throw e}await cropDrop(name);delete p.w}
+        else if(set[n]===p)set[n]=t[dir+p.f]?{f:p.f,t:p.t}:{lost:1,t:Date.now()};
         save()}
       var remote=sha?await blob(sha):null;if(!user(u))return;
-      r=SR(u,id);if(Object.keys(r.pages).some(function(n){return r.pages[n].w})){t=await tree();continue} /* a photo was taken meanwhile */
+      r=SR(u,id);if([r.pages,r.recs].some(function(x){return Object.keys(x).some(function(n){return x[n].w})})){t=await tree();continue} /* one was added meanwhile */
       var was=M.sess[k];delete M.sess[k];var o=S.sess[u][id]=remote?mergeSess(remote,r):r;save();
-      var text=canon({v:1,id:id,person:u,t0:o.t0,sent:o.sent,secs:o.secs,q:o.q,typed:o.typed,pages:o.pages,did:o.did});
+      var text=canon({v:1,id:id,person:u,t0:o.t0,sent:o.sent,secs:o.secs,q:o.q,typed:o.typed,pages:o.pages,did:o.did,recs:o.recs,ask:o.ask});
       if(!was||(remote&&text===canon(remote))){M.shas[path]=sha;done=true;break}
       try{var w=await put(path,text,sha);M.shas[path]=w.content.sha;done=true}
       catch(e){M.sess[k]=1;if(e.status!==409&&e.status!==422)throw e;t=await tree()}}
@@ -1339,12 +1399,13 @@ function explain(status,writing){
   if(status===403||status===429)return 'GitHub refused for now. The app will try again by itself.';
   return 'GitHub had a problem ('+status+'). The app will try again by itself.'}
 async function api(path,opt){
-  opt=opt||{};var ctl=new AbortController(),tm=setTimeout(function(){ctl.abort()},opt.method==='PUT'?120000:30000);
+  opt=opt||{};var ctl=new AbortController(),tm=setTimeout(function(){ctl.abort()},opt.method==='PUT'?300000:30000);
   try{
     var r;try{r=await fetch(API+M.repo+path,{method:opt.method||'GET',cache:'no-store',signal:ctl.signal,body:opt.body,
       headers:{Authorization:'Bearer '+M.key,Accept:opt.raw?'application/vnd.github.raw+json':'application/vnd.github+json'}})}
     catch(e){throw SyncError('No connection to GitHub. The app will try again by itself.',0)}
     if(!r.ok)throw SyncError(explain(r.status,opt.method==='PUT'),r.status);
+    if(opt.bin){var ab;try{ab=await r.arrayBuffer()}catch(e){throw SyncError('No connection to GitHub. The app will try again by itself.',0)}return new Blob([ab],{type:'application/pdf'})}
     try{return await r.json()}catch(e){throw SyncError('GitHub sent something the app could not read. It will try again by itself.',0)}
   }finally{clearTimeout(tm)}}
 function put(path,text,sha,b64){
@@ -1352,7 +1413,7 @@ function put(path,text,sha,b64){
   return api('/contents/'+path.split('/').map(encodeURIComponent).join('/'),{method:'PUT',body:JSON.stringify(b)})}
 async function tree(){var t=await api('/git/trees/'+encodeURIComponent(M.branch)+'?recursive=1'),o={};
   t.tree.forEach(function(x){if(x.type==='blob')o[x.path]=x.sha});return o}
-function blob(sha){return api('/git/blobs/'+sha,{raw:true})}
+function blob(sha,bin){return api('/git/blobs/'+sha,{raw:true,bin:bin})}
 
 /* cards kept on this device, so they open with no internet */
 var STORE='practice-cards';
@@ -1539,7 +1600,7 @@ app.addEventListener('click',function(e){
     parent.armed='';S=o;if(!S.custom)S.custom={};if(!S.prog)S.prog={};applyFeed();recheck();save();go('who')}
 });
 app.addEventListener('input',function(e){if(e.target.classList.contains('sa')&&CUR)sessInput(e.target)});
-app.addEventListener('change',function(e){if(e.target.dataset.page){takeShot(e.target.files&&e.target.files[0],e.target.dataset.photo);return}if(e.target.dataset.photo){openPhoto(e.target.files&&e.target.files[0]);return}var dl=e.target.closest('[data-day]');if(dl){var ds=dl.dataset;(S.settings[ds.day]||(S.settings[ds.day]={}))[ds.k]=+dl.value;save();return}var s=e.target.closest('[data-set]');if(s){S.settings[s.dataset.set]=+s.value;save()}});
+app.addEventListener('change',function(e){if(e.target.dataset.audio){pickAudio(e.target.files&&e.target.files[0],e.target.dataset.audio);return}if(e.target.dataset.page){takeShot(e.target.files&&e.target.files[0],e.target.dataset.photo);return}if(e.target.dataset.photo){openPhoto(e.target.files&&e.target.files[0]);return}var dl=e.target.closest('[data-day]');if(dl){var ds=dl.dataset;(S.settings[ds.day]||(S.settings[ds.day]={}))[ds.k]=+dl.value;save();return}var s=e.target.closest('[data-set]');if(s){S.settings[s.dataset.set]=+s.value;save()}});
 document.addEventListener('keydown',function(e){
   if(e.target&&e.target.id==='ans'){if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submitTyped()}return}
   if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
