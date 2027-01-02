@@ -9,7 +9,7 @@ const eng = [['gleeful', 'Very happy and excited.', 'merry'], ['gloomy', 'Dark a
 const px = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
 const files = {
   'maths.json': { cards: [1, 2, 3].map(i => ({ id: 'c' + i, fam: 'Sums', top: 'Sums', q: i + ' + 1', show: '' + (i + 1), a: '' + (i + 1), kind: 'num', ex: '', pre: '', unit: '' })) },
-  'eng.json': { title: 'Main', subject: 'english', cards: [], words: eng.map((e, i) => ({ id: 'e' + i, w: e[0], m: e[1], cls: 'adjective', syn: [e[2]], ex: 'So ' + e[0] + '.', gap: 'So ____.', form: e[0] })).concat([{ id: 'e9', w: 'later', m: 'Not yet.', from: '2999-01-01' }]) },
+  'eng.json': { title: 'Main', subject: 'english', cards: [], words: eng.map((e, i) => ({ id: 'e' + i, w: e[0], m: e[1], cls: 'adjective', syn: [e[2]], pool: i ? undefined : ['Own <b>one.', 'Own two.', 'Own three.', 'Own four.'], ex: 'So ' + e[0] + '.', gap: 'So ____.', form: e[0] })).concat([{ id: 'e9', w: 'later', m: 'Not yet.', from: '2999-01-01' }]) },
   'own.json': { title: 'My words', subject: 'english', cards: [{ id: 'z', kind: 'from-a-newer-app', q: '', a: '', show: '' }], words: [{ id: 'o1', w: 'zigzag', m: 'A line that turns <b> sharply.' }] },
   'fre.json': { title: 'Words', subject: 'french', cards: [], words: [{ id: 'f1', w: 'une école', m: 'a school', alts: ["l'école"], img: 'x.gif', cls: 'feminine noun' }, { id: 'f2', w: "aujourd'hui", m: 'today' }, { id: 'f3', w: 'aimer', m: 'to like or love', malts: ['like', 'love'] }] },
   'snd.json': { title: 'Sounds', subject: 'french', cards: [], pairs: [{ id: 'p1', a: 'rue', b: 'roue' }] },
@@ -58,6 +58,8 @@ const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', woff
   await only('e0.word'); r = await type('gleful'); ok(!r.ok && r.done && /one letter/.test(r.note), 'a misspelling is wrong, and says how close');
   await only('e0.word'); await act('dunno'); ok((await text()).includes('gleeful'), 'I don’t know shows the answer');
   await only('e0.word'); await act('typed'); ok(!(await cur()).done, 'an empty box is not marked');
+  await only('e0.pick'); let o = await p.$$eval('.opt', x => x.map(e => e.innerText.replace(/\s+/g, ' ')));
+  ok(o.length === 5 && o[0].includes('Very happy') && o.slice(1).every((t, i) => t.includes(['Own <b>one.', 'Own two.', 'Own three.', 'Own four.'][i])), 'a word with its own wrong choices uses those, shown as text');
   await only('o1.pick'); ok(await p.evaluate(() => !document.querySelector('.opt b')), 'text in a word is shown as text');
 
   await open('french'); await act('start', '[data-mode="learn"]');
