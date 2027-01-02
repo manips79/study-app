@@ -1300,7 +1300,10 @@ async function pullSess(t,feed){
     M.shas[path]=t[path];n++}
   for(var su in SIDX)for(var si in SIDX[su]){var sp='sessions/'+su+'/'+si+'/sheet.pdf',nowS=t[sp],e0=SIDX[su][si];if(!nowS||e0.sheet===nowS||(sessRec(su,si)||{}).sent)continue;
     await storeBlob(sheetName(su,si),await blob(nowS,true));e0.sheet=nowS;n++;if(CUR&&CUR.u===su&&CUR.id===si&&V.name==='sess')openSess(su,si)}
-  Object.keys(SIDX).forEach(function(u){Object.keys(SIDX[u]).forEach(function(id){if(!seen[u+'/'+id]){delete SIDX[u][id];n++}})});
+  Object.keys(SIDX).forEach(function(u){Object.keys(SIDX[u]).forEach(function(id){var k=u+'/'+id;
+    /* taken away by a parent: not while it is open, nor before work she has sent from it has gone up */
+    if(seen[k]||M.sess[k]||(CUR&&CUR.u===u&&CUR.id===id&&/^sess/.test(V.name)))return;
+    delete SIDX[u][id];cropDrop('sess-'+k.replace('/','~')+'.json');cropDrop(sheetName(u,id));n++})});
   if(n)await storePut('sessions.json',SIDX)}
 /* cards behind a mistake come back for Review today, once for each marking */
 function bringBack(u,id,m){var k=u+'/'+id,d=S.sessBack||(S.sessBack={});if(m.status!=='marked'||!user(u)||d[k]===m.t)return;d[k]=m.t;
