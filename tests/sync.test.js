@@ -79,7 +79,7 @@ const res = () => JSON.parse(gh.files['results/learner-1.json']).subjects.maths;
   await a.waitForFunction(async () => (await (await caches.open('practice-shell-1')).keys()).length === 9);
 
   await act(a, 'who'); await toMaths(a); await act(a, 'start', '[data-mode="check"]'); await answer(a, 20, true);
-  await has(a, 'Check-in done'); await a.waitForFunction(() => window.__study.M().pending === 0);
+  await has(a, 'Review done'); await a.waitForFunction(() => window.__study.M().pending === 0);
   ok(res().log.length === 20 && Object.keys(res().cards).length === 20, 'results upload after a session');
 
   // ---- Airplane Mode: open the app, answer five, reconnect

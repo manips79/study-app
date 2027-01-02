@@ -12,7 +12,7 @@ This repository is public and holds only the app. Cards, people and results live
 | `fonts/` | Fredoka and Lexend, under the SIL Open Font License |
 | `tests/words.test.js` | Typed answers, French and word lists with made-up words: `node tests/words.test.js` |
 | `tests/sync.test.js` | Sync and offline test with made-up cards: `node tests/sync.test.js` |
-| `tests/home.test.js` | The home screen, hiding subjects and dated courses: `node tests/home.test.js` |
+| `tests/home.test.js` | The home screen, each day's plan, hiding subjects and dated courses: `node tests/home.test.js` |
 | `tests/magpie.test.js` | Collecting words by photograph, with made-up words: `node tests/magpie.test.js` |
 
 Magpie lets a person photograph a page, circle a word and get a card for it. The photograph stays on the device and is never saved: only a crop round each circle is sent, to the private store. Magpie appears for a person once `magpie/<person>/words.json` exists there.

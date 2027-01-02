@@ -34,13 +34,13 @@ const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', woff
   const open = async s => { await p.evaluate(() => 0); if (await p.$('[data-act="quit"]')) await act('quit'); if (await p.$('.back[data-act="subject"]')) await act('subject', '.back'); if (await p.$('.back[data-act="subjects"]')) await act('subjects'); if (await p.$('[data-act="user"]')) await p.click('[data-act="user"]'); await act('subject', `[data-id="${s}"]`); };
   const cur = () => p.evaluate(() => { const s = window.__study.ses(); return s && { ...s.queue[s.i].c, done: !!s.ans, ok: s.ans && s.ans.ok, note: s.ans && s.ans.note, opts: s.opts, n: s.queue.length }; });
   /* put one card on screen */
-  const only = id => p.evaluate(id => { const s = window.__study.ses(), uid = Object.keys(window.__study.S().prog)[0], c = window.__study.cardsFor(uid, s.sid).find(c => c.id === id); s.queue = [{ c, first: true, asks: 0 }]; s.i = 0; s.ans = null; s.buf = ''; s.opts = c.kind === 'choice' ? [c.a].concat(c.pool || []) : null; window.__study.render(); }, id);
+  const only = id => p.evaluate(id => { const s = window.__study.ses(), uid = Object.keys(window.__study.S().prog)[0], c = window.__study.cardsFor(uid, s.sid).find(c => c.id === id); s.queue = [{ c, first: true, asks: 0 }]; s.i = 0; s.phase = 'quiz'; s.ans = null; s.buf = ''; s.opts = c.kind === 'choice' ? [c.a].concat(c.pool || []) : null; window.__study.render(); }, id);
   const type = async t => { await p.fill('#ans', t); await p.press('#ans', 'Enter'); return cur(); };
   if (REAL) {
     const shot = n => p.screenshot({ path: path.join(SHOTS, n + '.png') }), at = async f => { const id = await p.evaluate(f => { const s = window.__study.ses(), uid = Object.keys(window.__study.S().prog)[0]; return window.__study.cardsFor(uid, s.sid).find(new Function('c', 'return ' + f)).id; }, f); await only(id); };
-    await act('user'); await shot('subjects'); await act('subject', '[data-id="english"]'); await shot('english'); await act('start', '[data-mode="check"]');
+    await act('user'); await shot('subjects'); await act('subject', '[data-id="english"]'); await shot('english'); await act('start', '[data-mode="learn"]');
     await at("c.say==='traverse'&&c.way==='word'"); await shot('english-type'); await type('traverse'); await shot('english-right'); await act('quit');
-    await open('french'); await shot('french'); await act('start', '[data-mode="check"]'); await at("c.say==='un gâteau'&&c.way==='word'"); await type('un gateau'); await shot('french-accent'); await type('un gâteau'); await shot('french-right');
+    await open('french'); await shot('french'); await act('start', '[data-mode="learn"]'); await at("c.say==='un gâteau'&&c.way==='word'"); await type('un gateau'); await shot('french-accent'); await type('un gâteau'); await shot('french-right');
     await at("c.way==='hear'"); await shot('french-listen');
     console.log('errors', errors); await browser.close(); return server.close();
   }
@@ -50,17 +50,17 @@ const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', woff
 
   await open('english'); ok((await text()).includes('My words') && (await text()).includes('of 12 cards'), 'English: two lists, 6 released words, unknown card kinds skipped');
   await act('list', '[data-id="own.json"]'); ok((await text()).includes('of 2 cards'), 'one list can be practised alone'); await act('list', '[data-id=""]');
-  await act('start', '[data-mode="check"]'); ok((await cur()).n === 6, 'a word comes up one way per set');
+  await act('start', '[data-mode="learn"]'); ok((await cur()).n === 5 && await p.evaluate(() => { const s = window.__study.ses(); return s.phase === 'intro' && new Set(s.queue.map(q => q.c.wid)).size === 5; }), 'new words are taught first, one way per set');
   await only('e0.word'); ok((await text()).includes('Starts with g · 7 letters') && !(await text()).includes('gleeful'), 'typing: hint shown, word not given away');
   ok(await p.evaluate(() => document.activeElement.id === 'ans'), 'typing: the box is ready');
   let r = await type('  GLEEFUL. '); ok(r.ok, 'capitals, spaces and full stop forgiven'); ok(!!(await cur()).done, 'Enter marks once and does not skip the answer');
-  await p.keyboard.press('Enter'); ok((await text()).includes('done'), 'Enter again moves on'); await act('subject', '.back'); await act('start', '[data-mode="check"]');
+  await p.keyboard.press('Enter'); ok((await text()).includes('done'), 'Enter again moves on'); await act('subject', '.back'); await act('start', '[data-mode="learn"]');
   await only('e0.word'); r = await type('gleful'); ok(!r.ok && r.done && /one letter/.test(r.note), 'a misspelling is wrong, and says how close');
   await only('e0.word'); await act('dunno'); ok((await text()).includes('gleeful'), 'I don’t know shows the answer');
   await only('e0.word'); await act('typed'); ok(!(await cur()).done, 'an empty box is not marked');
   await only('o1.pick'); ok(await p.evaluate(() => !document.querySelector('.opt b')), 'text in a word is shown as text');
 
-  await open('french'); await act('start', '[data-mode="check"]');
+  await open('french'); await act('start', '[data-mode="learn"]');
   await only('f1.word'); ok(!!(await p.$('.pic')) && !(await text()).includes('Listen'), 'French: picture shown, sound held back until answered');
   r = await type('une ecole'); ok(!r.done && (await text()).includes('Check the accents'), 'missing accent: one more go');
   ok(await p.evaluate(() => document.getElementById('ans').value === 'une ecole'), 'what was typed is kept');
@@ -85,8 +85,8 @@ const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', woff
   files['packs.json'].people.p.subjects.music = { packs: ['course.json'] };
   const on = async d => { await p.clock.setFixedTime(new Date(d + 'T09:00:00')); await p.reload(); await p.waitForFunction(() => window.__study); await p.click('[data-act="user"]'); return text(); };
   ok(!/music/i.test(await on('2030-01-06')), 'course: no sign of it before its first day');
-  ok(/music/i.test(await on('2030-01-07')) && (await text()).includes('0 of 2 known'), 'course: appears on its first day with that week only');
+  ok(/music/i.test(await on('2030-01-07')) && (await text()).includes('Learn 2 new'), 'course: appears on its first day with that week only');
   await act('subject', '[data-id="music"]'); await act('start', '[data-mode="learn"]'); ok(await p.evaluate(() => window.__study.ses().queue.length === 2), 'course: new cards are taught first');
-  ok((await on('2030-01-14')).includes('0 of 3 known'), 'course: the next week joins on its day');
+  ok((await on('2030-01-14')).includes('Learn 3 new'), 'course: the next week joins on its day');
   ok(!errors.length, 'no page errors ' + errors.join(' | ')); await browser.close(); server.close();
 })().catch(e => { console.error('TEST CRASH', e); process.exit(2); });
