@@ -97,6 +97,7 @@ const res = () => JSON.parse(gh.files['results/learner-1.json']).subjects.maths;
   // ---- a second device, both used at once
   const B = await device(), b = B.page; await syncTab(b); await tryKey(b, 'good-key'); await has(b, '✓ All answers synced');
   ok(await b.evaluate(() => window.__study.S().prog['learner-1'].maths.log.length === 25), 'a new device gets the earlier results');
+  ok(await b.evaluate(() => { const k = window.__study.S().prog['learner-1']; return Object.keys(k).reduce((n, x) => n + Object.keys(k[x].stk || {}).length, 0); }) > 0, 'and the stickers');
   await act(b, 'who'); await toMaths(b); await act(b, 'start', '[data-mode="check"]'); await answer(b, 2);
   await A.offline(true); await act(a, 'who'); await toMaths(a); await act(a, 'start', '[data-mode="check"]'); await answer(a, 3);
   await act(b, 'quit'); await b.waitForFunction(() => window.__study.M().pending === 0);

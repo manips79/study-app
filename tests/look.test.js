@@ -48,7 +48,11 @@ const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', woff
   ok((await got()).length === s.length + 1, 'and one sticker a day, however slow');
   await act('subject'); await act('subjects'); await act('subject', '[data-id="music"]'); await set('.btn[data-act="start"]');
   s = await got(); ok(s.filter(x => x.endsWith('.3')).length === 1 && (await text()).includes('Everything is done') && (await text()).includes('Second made-up quote'), 'finishing the day: a rainbow edge and the next quote'); await shot('t-day');
-  await act('subject', '.ghost'); await act('subjects'); await act('stickers'); ok((await p.$$('.stk[role=img]')).length === s.length, 'the book shows them all'); await shot('t-book');
+  await act('subject', '.ghost'); await act('subjects');
+  ok(await p.evaluate(() => document.querySelector('[data-act="stickers"]').getBoundingClientRect().bottom < document.querySelector('.tile').getBoundingClientRect().top + 1), 'the way to her stickers is above the subjects');
+  await act('stickers'); ok((await p.$$('.book .stk[role=img]')).length === s.length, 'the page shows them all'); await shot('t-book');
+  ok(/20 cards learned/.test(await text()) && /5 cards learned/.test(await text()) && /1\s*day of practice/.test(await text()), 'and what she has learned');
+  ok(!/missed|days in a row/i.test(await text()), 'with nothing about days missed');
   await act('buddy', '[data-id="axolotl"]'); await act('subjects'); ok(await p.$('.pal use[href="#q-axolotl"]'), 'the buddy can be changed');
   ok(!(await got('q')).length, 'another person has their own');
 
@@ -57,7 +61,7 @@ const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', woff
   ok(m[0] && m[1] === 3 && m[2] === 2 && !m[3], 'stickers from two devices join, and older saved progress loses nothing');
 
   // ---- a parent goes back to plain
-  await act('who'); await act('parent'); ok(await look() === '', 'Parent stays plain'); await p.fill('#pin1', '2468'); await act('setpin'); await act('ptab', '[data-id="settings"]'); await shot('t-settings');
+  await act('who'); await act('parent'); ok(await look() === '', 'Parent stays plain'); await p.fill('#pin1', '2468'); await act('setpin'); ok((await p.$$('.book .stk[role=img]')).length === s.length, 'a parent sees the stickers under Progress'); await shot('t-parent'); await act('ptab', '[data-id="settings"]'); await shot('t-settings');
   await act('look', '[data-u="p"][data-id="plain"]'); await open(); await act('user', '[data-id="p"]'); ok(await look() === '' && !(await p.$('.pq')), 'one tap in Settings gives the plain look, and it lasts');
   await act('who'); await act('user', '[data-id="q"]'); ok(await look() === 'squish', 'for that person only');
   ok((await got()).length === s.length, 'with the stickers kept');
