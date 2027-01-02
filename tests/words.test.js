@@ -50,7 +50,7 @@ const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', woff
 
   await open('english'); ok((await text()).includes('My words') && (await text()).includes('of 12 cards'), 'English: two lists, 6 released words, unknown card kinds skipped');
   await act('list', '[data-id="own.json"]'); ok((await text()).includes('of 2 cards'), 'one list can be practised alone'); await act('list', '[data-id=""]');
-  await act('start', '[data-mode="learn"]'); ok((await cur()).n === 5 && await p.evaluate(() => { const s = window.__study.ses(); return s.phase === 'intro' && new Set(s.queue.map(q => q.c.wid)).size === 5; }), 'new words are taught first, one way per set');
+  await act('start', '[data-mode="learn"]'); ok((await cur()).n === 6 && await p.evaluate(() => { const s = window.__study.ses(); return s.phase === 'intro' && s.intro.length === 3 && s.queue.every((q, i) => !i || q.c.wid !== s.queue[i - 1].c.wid); }), 'new words: three shown once, then each asked both ways');
   await only('e0.word'); ok((await text()).includes('Starts with g · 7 letters') && !(await text()).includes('gleeful'), 'typing: hint shown, word not given away');
   ok(await p.evaluate(() => document.activeElement.id === 'ans'), 'typing: the box is ready');
   let r = await type('  GLEEFUL. '); ok(r.ok, 'capitals, spaces and full stop forgiven'); ok(!!(await cur()).done, 'Enter marks once and does not skip the answer');

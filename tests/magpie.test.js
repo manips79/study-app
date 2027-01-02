@@ -71,8 +71,8 @@ async function github(route) {
   set(W, made); await sync(); ok(await has('too blurry') && await has('more than one meaning') && await p.evaluate(() => window.__study.cardsFor('p1', 'magpie').length === 2), 'cards arrive; the unclear word waits'); await shot('5-ready');
   await act('start', '[data-mode="learn"]'); ok(await has('You guessed: tired') && await has('feeling zorbly') && await has('after the walk'), 'Learn shows her guess and the sentence she found'); await shot('6-learn');
   await act('next'); ok(await p.evaluate(() => window.__study.ses().opts.length === 4), 'four choices even with one word of her own');
-  await p.evaluate(() => { const s = window.__study.ses(); document.querySelectorAll('[data-opt]')[s.opts.indexOf(s.queue[0].c.a)].click(); }); await act('next'); await act('subject', '.ghost');
-  await act('start', '[data-mode="learn"]'); await act('next'); ok(await has('feeling ____'), 'the gap comes from her book'); await shot('7-gap'); await p.fill('#ans', 'Zorbly'); await p.press('#ans', 'Enter'); ok(await has('Correct'), 'typing the word is marked'); await act('next'); await act('subject', '.ghost');
+  await p.evaluate(() => { const s = window.__study.ses(); document.querySelectorAll('[data-opt]')[s.opts.indexOf(s.queue[0].c.a)].click(); }); await act('next');
+  ok(await has('feeling ____'), 'the gap comes from her book'); await shot('7-gap'); await p.fill('#ans', 'Zorbly'); await p.press('#ans', 'Enter'); ok(await has('Correct'), 'typing the word is marked'); await act('next'); await act('subject', '.ghost');
 
   // own sentence and the book
   await act('maguse'); await p.fill('textarea.mine', 'I feel zorbly after swimming.'); await shot('8-use'); await act('magused'); ok(await has('Saved in your magpie book') && !(await p.$('[data-act="maguse"]')), 'her sentence is saved, and not asked for again this week');
