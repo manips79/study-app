@@ -141,6 +141,85 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 @keyframes fo{0%{background:var(--good-bg)}100%{background:var(--panel)}}
 @keyframes fn{0%{background:var(--bad-bg)}100%{background:var(--panel)}}
 .boot{padding:40px 0;color:var(--muted);text-align:center}
+/* ---------- a person's own look: "squish" ----------
+   Only between a person's profile and the way back out; the first screen and Parent stay plain. Only transform and
+   opacity move, nothing hides or delays a question, and the Reduce Motion rule above stops all of it. */
+:root[data-look="squish"]{
+  --paper:#fdf1fa; --panel:#ffffff; --ink:#43264f; --muted:#70557d; --line:#efcfe4; --key:#ffeaf5;
+  --accent:#bd2f7b; --accent-ink:#ffffff; --good:#12704f; --good-bg:#dbf7ea; --bad:#9a4a12; --bad-bg:#ffeedb; --hold:#7d5200; --hold-bg:#fff2c9;
+  --sky:#ffd9ec; --under:rgba(120,30,90,.16)}
+@media (prefers-color-scheme:dark){:root[data-look="squish"]:not([data-theme="light"]){
+  --paper:#211830; --panel:#31243f; --ink:#fbeefb; --muted:#c9afd4; --line:#513c63; --key:#40304f;
+  --accent:#ff9fcf; --accent-ink:#3a0f2a; --good:#7ee2b8; --good-bg:#1d4438; --bad:#ffc08a; --bad-bg:#4d3222; --hold:#ffd978; --hold-bg:#47371a; --sky:#472b55; --under:rgba(0,0,0,.28)}}
+:root[data-look="squish"][data-theme="dark"]{
+  --paper:#211830; --panel:#31243f; --ink:#fbeefb; --muted:#c9afd4; --line:#513c63; --key:#40304f;
+  --accent:#ff9fcf; --accent-ink:#3a0f2a; --good:#7ee2b8; --good-bg:#1d4438; --bad:#ffc08a; --bad-bg:#4d3222; --hold:#ffd978; --hold-bg:#47371a; --sky:#472b55; --under:rgba(0,0,0,.28)}
+[data-look="squish"] body{background:linear-gradient(var(--sky),transparent 460px) no-repeat var(--paper)}
+[data-look="squish"] .btn{border-radius:26px;border-color:transparent;box-shadow:inset 0 -5px 0 var(--under);transition:transform .12s}
+[data-look="squish"] .btn.ghost{background:var(--panel);border-color:var(--line)}
+[data-look="squish"] .btn.danger{background:var(--panel);border-color:var(--bad)}
+[data-look="squish"] .back{border-radius:50%;box-shadow:inset 0 -4px 0 var(--under)}
+[data-look="squish"] .card,[data-look="squish"] .fb{border-radius:28px}
+[data-look="squish"] .card{border-width:2px}
+[data-look="squish"] .mode{border-radius:26px;border-width:2px;box-shadow:inset 0 -5px 0 var(--under);transition:transform .12s}
+[data-look="squish"] .mode .n{border-radius:22px}
+[data-look="squish"] .stat{border-radius:20px;border-width:2px}
+[data-look="squish"] .opt{border-radius:24px;box-shadow:inset 0 -5px 0 var(--under);transition:transform .12s}
+[data-look="squish"] .pad button{border-radius:24px;box-shadow:inset 0 -5px 0 var(--under)}
+[data-look="squish"] .btn:active,[data-look="squish"] .opt:active,[data-look="squish"] .mode:active,[data-look="squish"] .tile:active,[data-look="squish"] .pad button:active{transform:scale(1.02,.93)}
+[data-look="squish"] .tile{position:relative;background:var(--t,var(--panel));border:3px solid transparent;border-radius:30px;padding-right:104px;min-height:132px;box-shadow:inset 0 -7px 0 var(--under);transition:transform .12s}
+[data-look="squish"] .tile.next{border-color:var(--accent)}
+[data-look="squish"] .tile .pq{position:absolute;right:10px;bottom:12px;width:88px;height:88px}
+@media (prefers-color-scheme:dark){:root[data-look="squish"]:not([data-theme="light"]) .tile{background:var(--panel)}}
+:root[data-look="squish"][data-theme="dark"] .tile{background:var(--panel)}
+[data-look="squish"] .tiles{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+[data-look="squish"] .card.today{position:relative;padding-right:128px}
+[data-look="squish"] .card.today>.pq{position:absolute;right:14px;top:12px;width:104px;height:104px}
+[data-look="squish"] .bar{height:14px;overflow:visible;position:relative;margin-right:14px}
+[data-look="squish"] .bar .pq{position:absolute;width:40px;height:40px;top:-15px;margin-left:-20px}
+.pq{display:block;overflow:visible}
+.hero{display:flex;align-items:center;gap:20px}
+.pal{border:0;background:none;padding:0;width:150px;height:150px;flex:none}
+.pal .pq{width:150px;height:150px;transform-origin:50% 90%;animation:breathe 3.2s ease-in-out infinite}
+.pal.boing .pq{animation:boing .6s}
+.says{position:relative;flex:1;background:var(--panel);border:2px solid var(--line);border-radius:28px;padding:16px 20px}
+.says::before{content:"";position:absolute;left:-10px;top:50%;width:16px;height:16px;margin-top:-8px;background:inherit;border:2px solid var(--line);border-width:0 0 2px 2px;transform:rotate(45deg)}
+.says h2{margin-bottom:4px}
+.palsay{min-height:1.4em;color:var(--accent);font-family:var(--display);margin-top:6px}
+.stk{display:block;position:relative;border-radius:50%;background:var(--t);border:6px solid #fff;box-shadow:0 2px 8px rgba(80,30,80,.22);aspect-ratio:1;padding:7%;width:100%}
+.stk .pq{width:100%;height:100%}
+.stk.l2{border-color:#ffd257}.stk.l3{border-color:transparent;background:linear-gradient(var(--t),var(--t)) padding-box,linear-gradient(135deg,#ff8fb8,#ffd257,#8fe3b4,#8ec5ff,#c79bff) border-box}
+.stk.none{background:none;border:3px dashed var(--line);box-shadow:none}
+.stk em{position:absolute;right:-6px;bottom:-4px;background:var(--accent);color:var(--accent-ink);border-radius:999px;font:600 14px/1 var(--display);padding:6px 8px}
+.prize{display:grid;grid-template-columns:210px 1fr;gap:26px;align-items:center}
+.prize h2{font-size:28px}
+.in .prize .stk{animation:stick .5s cubic-bezier(.3,1.6,.5,1) both}
+.parade{display:flex;justify-content:center;margin-bottom:14px}
+.parade .pq{width:84px;height:84px;margin:0 -4px}
+.in .parade .pq{animation:hop .5s ease-in-out 4;animation-delay:calc(var(--i)*70ms)}
+.quote{margin-top:12px;padding:12px 16px;border-radius:22px;background:var(--key);font-family:var(--display);font-size:20px}
+.quote small{display:block;font:14px/1.4 var(--body);color:var(--muted);margin-top:4px}
+.book{display:grid;grid-template-columns:repeat(8,1fr);gap:10px}.book .stk{border-width:4px}.book .stk.none{border-width:2px}
+.pals{display:flex;flex-wrap:wrap;gap:10px}
+.pals button{border:3px solid transparent;border-radius:50%;background:var(--t);padding:6px;width:72px;height:72px}
+.pals button[aria-pressed="true"]{border-color:var(--accent)}
+.pals .pq{width:54px;height:54px}
+.cheer{display:grid;grid-template-columns:1fr 84px;align-items:center;gap:10px}
+.cheer .pq{width:84px;height:84px;transform-origin:50% 90%;animation:boing .55s}
+.cheer.soft .pq{animation:none}
+[data-look="squish"] .in .stack>*{animation:rise .26s ease-out}
+[data-look="squish"] .in.quick .stack>*{animation:pop .15s ease-out}
+.confetti{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:9}
+.confetti i{position:absolute;top:-24px;width:12px;height:16px;border-radius:4px;animation:fall 2s cubic-bezier(.3,.5,.6,1) both;will-change:transform}
+.confetti i.r{border-radius:50%;height:12px}
+@keyframes fall{0%{transform:translate3d(0,0,0) rotate(0)}100%{transform:translate3d(var(--x),106vh,0) rotate(var(--r))}}
+@keyframes breathe{50%{transform:scale(1.03,.96)}}
+@keyframes boing{0%{transform:scale(1)}25%{transform:scale(1.22,.7)}50%{transform:scale(.88,1.14)}75%{transform:scale(1.06,.95)}100%{transform:scale(1)}}
+@keyframes stick{0%{transform:scale(1.7) rotate(-16deg)}100%{transform:none}}
+@keyframes hop{50%{transform:translateY(-16px)}}
+@keyframes rise{0%{transform:translateY(14px) scale(.985)}100%{transform:none}}
+@keyframes pop{0%{transform:scale(.985)}100%{transform:none}}
+@media (max-width:560px){.book{grid-template-columns:repeat(4,1fr)}.prize{grid-template-columns:1fr}.prize .stk{width:170px;margin:0 auto}.pal,.pal .pq{width:96px;height:96px}.hero{gap:14px}[data-look="squish"] .card.today{padding-right:20px;padding-top:112px}[data-look="squish"] .tiles{grid-template-columns:1fr}.parade .pq{width:58px;height:58px}}
 </style>
 </head>
 <body>
@@ -148,7 +227,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 <script>
 (function(){
 'use strict';
-var KEY='studyapp.v1', VERSION='1.8 (2 Jan 2027)';
+var KEY='studyapp.v1', VERSION='1.9 (2 Jan 2027)';
 var app=document.getElementById('app');
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function pad2(n){return String(n).padStart(2,'0')}
@@ -419,7 +498,7 @@ function stepText(pl){var m=pl.next;return m==='learn'?'<b>Learn:</b> the app sh
 function extraBtn(pl){return pl.extra?'<p class="sub">There is time for a few more, if you would like to.</p><button class="btn ghost" data-act="start" data-mode="learn">Learn '+many(pl.extra,'more new '+(pl.words?'word':'card'))+'</button>':''}
 /* the card at the top of a subject: what to do today, or that today is done */
 function nextCard(pl){
-  var h='<div class="card stack today"><p class="tag" style="text-align:left;margin:0">Today</p><h2>';
+  var h='<div class="card stack today">'+(fun()?art(palFor(V.sid)):'')+'<p class="tag" style="text-align:left;margin:0">Today</p><h2>';
   if(!pl.next)return h+(pl.did?'Done for today ✓':'Nothing to do today ✓')+'</h2><p class="sub">'+(pl.did?'Well done. ':'')+(pl.later?'The other '+many(pl.later,'card')+' can wait until tomorrow. ':'Come back tomorrow. ')+'You can do more below if you want to.</p>'+extraBtn(pl)+'</div>';
   return h+headline(pl)+'</h2><p class="sub">'+stepText(pl)+'</p><button class="btn" data-act="start" data-mode="'+pl.next+'">Start '+STEP[pl.next]+'</button></div>'}
 function streak(u){var t=today(),n=0,any=function(d){var a=S.prog[u]||{};for(var k in a)if(a[k].days&&a[k].days[d])return true;return false};
@@ -470,8 +549,125 @@ function gen(id){for(var i=0;i<GEN.length;i++)if(GEN[i].id===id)return GEN[i];re
 var SPEED_N=10;
 
 /* ---------- app state ---------- */
-var V={name:'who'}, ses=null, sp=null, parent={tab:'progress',unlocked:false,u:null,armed:''};
-function go(name,o){if(name!=='session'&&name!=='speed')clockOff();V=o||{};V.name=name;render();window.scrollTo(0,0)}
+var V={name:'who'}, entering=false, ses=null, sp=null, parent={tab:'progress',unlocked:false,u:null,armed:''};
+function go(name,o){if(name!=='session'&&name!=='speed')clockOff();V=o||{};V.name=name;entering=true;render();window.scrollTo(0,0)}
+
+/* ---------- the squish look ----------
+   Each person has a look: 'squish' unless a parent picks 'plain'. All the characters are original drawings on one soft
+   body, kept here as one hidden sheet that is built once, so showing one costs a single <use> and never a download.
+   Stickers are progress: P().stk[time] = 'character.extra.edge', merged like the rest and never taken away. Edge 1 is
+   for a session, 2 for a finished subject, 3 for a finished day; '.s' marks a speed round, which earns one a day. */
+var LOOKS=[['squish','Squishy friends'],['plain','Plain']];
+function lookOf(u){return (S.settings.look||{})[u]||'squish'}
+function fun(){return document.documentElement.dataset.look==='squish'}
+function dress(){var u=V.u||(V.from&&V.from.u),el=document.documentElement,on=u&&user(u)&&lookOf(u)==='squish';
+  if(on&&!document.getElementById('sheet'))drawSheet();
+  if(on!==fun()){if(on)el.dataset.look='squish';else delete el.dataset.look}}
+var EXTRAS=[['',''],['bow','with a bow'],['hat','in a party hat'],['crown','in a crown'],['stars','in star glasses'],['daisy','with daisies'],['phones','in headphones'],['scarf','in a scarf']];
+var PALS=[['quokka','Quokka','#ffe3b8'],['leopard','Amur leopard','#d8f0c4'],['axolotl','Axolotl','#cdeffa'],['dumpling','Dumpling','#ffd3dc'],['bunny','Bunny','#fff0b5'],['magpie','Magpie','#c9f0e2'],
+  ['llama','Llama','#d9d4ff'],['capybara','Capybara','#c9ecd6'],['redpanda','Red panda','#d3e8ff'],['octopus','Octopus','#ffe0c9'],['penguin','Penguin','#ffdcec'],['hedgehog','Hedgehog','#e4f3b9'],
+  ['strawberry','Strawberry','#d5f5e3'],['cloud','Cloud','#b9dcff'],['boba','Bubble tea','#e6d8ff'],['jelly','Jelly cube','#fff3c2']];
+var SUBPAL={maths:'leopard',english:'quokka',french:'axolotl',music:'bunny',magpie:'magpie'};
+function palFor(sid){return SUBPAL[sid]||'dumpling'}
+function palBg(id){for(var i=0;i<PALS.length;i++)if(PALS[i][0]===id)return PALS[i][2];return '#ffd3dc'}
+function palName(id){for(var i=0;i<PALS.length;i++)if(PALS[i][0]===id)return PALS[i][1];return ''}
+function art(id,ex,x){return '<svg class="pq" viewBox="0 0 120 120" aria-hidden="true"'+(x||'')+'><use href="#q-'+id+'"/>'+(ex?'<use href="#x-'+ex+'"/>':'')+'</svg>'}
+function drawSheet(){
+  var e=function(x,y,a,b,f,o){return '<ellipse cx="'+x+'" cy="'+y+'" rx="'+a+'" ry="'+b+'" fill="'+f+'"'+(o?' '+o:'')+'/>'};
+  var p=function(d,f,s,w){return '<path d="'+d+'" fill="'+(f||'none')+'"'+(s?' stroke="'+s+'" stroke-width="'+(w||4)+'" stroke-linecap="round" stroke-linejoin="round"':'')+'/>'};
+  var two=function(f){return f(1)+f(-1)}; /* left and right */
+  var X=function(s,d){return 60+s*d};
+  var SOFT='M14 77C14 44 34 27 60 27S106 44 106 77C106 101 88 109 60 109S14 101 14 77Z',DARK='#3b2640';
+  var body=function(f,sh,d){return p(d||SOFT,f)+p('M17 88C24 104 40 109 60 109S96 104 103 88C96 98 80 101 60 101S24 98 17 88Z',sh)};
+  var shine=e(38,44,9,5,'#fff','opacity=".55" transform="rotate(-32 38 44)"');
+  var eye=function(x,y){return e(x,y,4.6,5.8,DARK)+e(x+1.6,y-2.2,1.7,1.9,'#fff')};
+  var eyes=two(function(s){return eye(X(s,20),68)}),blush=two(function(s){return e(X(s,31),79,6.5,4.2,'#ff7fa5','opacity=".5"')});
+  var smile=p('M54 76Q60 82 66 76',0,DARK,2.8),cat=p('M52 77Q56 82 60 77Q64 82 68 77',0,DARK,2.8),open=p('M51 78Q60 80 69 78Q67 91 60 91T51 78Z','#8c2f49')+e(60,87.5,4.6,2.8,'#ff8fa6');
+  var nose=function(y,f){return e(60,y,5,3.6,f||DARK)},ears=function(x,y,r,a,b){return two(function(s){return e(X(s,x),y,r,r,a)+e(X(s,x),y+1,r*.55,r*.55,b)})};
+  var feet=function(f){return two(function(s){return e(X(s,16),105,10,6,f)})};
+  var ring=function(x,y,r){return p('M'+(x-r)+' '+y+'A'+r+' '+r+' 0 0 1 '+(x+r*.5)+' '+(y-r*.85)+'M'+(x+r)+' '+(y+1)+'A'+r+' '+r+' 0 0 1 '+(x-r*.3)+' '+(y+r*.95),0,'#8a5220',3)+e(x,y,r*.38,r*.38,'#d98d3a')};
+  var star=function(x,y,r,f,s){var d='';for(var i=0;i<10;i++){var a=-Math.PI/2+i*Math.PI/5,k=i%2?r*.55:r;d+=(i?'L':'M')+(x+k*Math.cos(a)).toFixed(1)+' '+(y+k*Math.sin(a)).toFixed(1)}return p(d+'Z',f,s||f,3)};
+  var daisy=function(x,y,f){var h='';for(var i=0;i<5;i++){var a=i*Math.PI*.4;h+=e((x+5*Math.cos(a)).toFixed(1),(y+5*Math.sin(a)).toFixed(1),4,4,f)}return h+e(x,y,3.4,3.4,'#ffc93d')};
+  var q={
+    quokka:p('M100 100Q122 102 116 82',0,'#8f6c4f',6)+two(function(s){return '<g transform="rotate('+(s*14)+' '+X(s,20)+' 34)">'+e(X(s,20),27,10,15,'#a98363')+e(X(s,20),28,5.5,10,'#eeb0a5')+'</g>'})+feet('#9b7656')+body('#bd9671','#a98363')+p('M60 58C48 60 30 74 32 86C34 98 48 101 60 101S86 98 88 86C90 74 72 60 60 58Z','#efdcc2')+p('M52 71Q60 67 68 71Q66 79 60 79T52 71Z',DARK)+e(57.5,72.4,2.2,1.2,'#fff','opacity=".6"')+p('M49 81Q60 84 71 81Q69 94 60 94T49 81Z','#8c2f49')+e(60,90.5,5,2.8,'#ff8fa6')+two(function(s){return eye(X(s,22),64)+e(X(s,36),77,6.5,4.2,'#ff7fa5','opacity=".5"')})+p('M60 100Q46 88 38 98Q46 110 60 100Z','#7cc576')+p('M58 100L44 98',0,'#58a356',2)+e(64,101,6,4.5,'#9b7656')+shine,
+    leopard:p('M98 98C116 96 116 74 108 70',0,'#f2b25c',11)+p('M109 74C111 72 110 70 108 69',0,'#8a5220',10)+ears(32,35,13,'#f2b25c','#fff2dc')+feet('#e09e48')+body('#f6bd6c','#e6a650')+ring(60,38,6)+ring(42,49,5)+ring(78,49,5)+ring(23,70,4.5)+ring(97,70,4.5)+ring(28,92,5)+ring(92,92,5)+e(60,81,19,12,'#fff6e6')+nose(75,'#d9607a')+p('M52 80Q56 85 60 80Q64 85 68 80',0,DARK,2.8)+eyes+blush+shine,
+    axolotl:two(function(s){return p('M'+X(s,38)+' 52Q'+X(s,50)+' 40 '+X(s,55)+' 38M'+X(s,42)+' 64Q'+X(s,54)+' 58 '+X(s,57)+' 57M'+X(s,42)+' 77Q'+X(s,54)+' 78 '+X(s,57)+' 77',0,'#ff7d9f',8)})+feet('#ff9db6')+body('#ffbccd','#ffa5bb')+eyes+blush+p('M48 76Q60 87 72 76',0,DARK,2.8)+e(50,44,2.4,2.4,'#ff92ad')+e(60,39,2.4,2.4,'#ff92ad')+e(70,44,2.4,2.4,'#ff92ad')+shine,
+    dumpling:p('M42 33Q46 15 60 18Q74 15 78 33Z','#fff3e0','#edd3b0',3)+body('#fff8ec','#f3dfc3')+p('M60 20V34M50 24Q48 36 38 42M70 24Q72 36 82 42M55 22Q55 36 50 46M65 22Q65 36 70 46',0,'#edd3b0',3)+eyes+blush+smile,
+    bunny:two(function(s){return p('M'+X(s,14)+' 36C'+X(s,8)+' 4 '+X(s,20)+' -4 '+X(s,27)+' 4C'+X(s,34)+' 14 '+X(s,32)+' 28 '+X(s,28)+' 40Z','#cbb5f4')+p('M'+X(s,19)+' 32Q'+X(s,18)+' 10 '+X(s,23)+' 8Q'+X(s,28)+' 14 '+X(s,24)+' 32Z','#ffc4dc')})+feet('#b9a0ea')+body('#d6c4f8','#bfa8ee')+nose(74,'#ff7fa5')+p('M53 79Q57 84 60 79Q63 84 67 79',0,DARK,2.8)+eyes+blush+shine,
+    magpie:p('M88 96L116 112L96 82Z','#1f8f93')+feet('#f0a33a')+body('#343a5e','#282d4b')+p('M60 62C50 46 28 52 28 72C28 94 44 102 60 102S92 94 92 72C92 52 70 46 60 62Z','#fff')+p('M15 76Q10 94 24 99Q28 86 22 72Z','#2fb3b0')+p('M105 76Q110 94 96 99Q92 86 98 72Z','#2fb3b0')+p('M50 73Q60 68 70 73L62 93Z','#4a4f63')+p('M52 73Q60 77 68 73',0,'#6d738c',2)+eyes+blush+shine,
+    llama:two(function(s){return p('M'+X(s,22)+' 38C'+X(s,22)+' 18 '+X(s,30)+' 12 '+X(s,35)+' 16C'+X(s,38)+' 26 '+X(s,34)+' 36 '+X(s,30)+' 42Z','#f3ddc0')+e(X(s,38),96,9,9,'#fff0da')+e(X(s,43),82,8,8,'#fff0da')+e(X(s,42),60,8,8,'#fff0da')})+feet('#e5c8a0')+body('#fff5e6','#f5e2c8')+e(46,31,11,9,'#fffaf1')+e(60,26,12,10,'#fffaf1')+e(74,31,11,9,'#fffaf1')+e(60,81,19,13,'#f7dfc0')+nose(75,'#a5705a')+smile.replace('76Q60 82 66 76','81Q60 87 66 81')+eyes+blush,
+    capybara:ears(33,35,9,'#96693f','#d49a80')+feet('#8d623c')+body('#b98960','#a57750')+p('M38 78Q38 64 60 64T82 78Q82 94 60 94T38 78Z','#cda27b')+two(function(s){return e(X(s,7),73,2.6,3.2,DARK)})+p('M52 83Q60 89 68 83',0,DARK,2.8)+two(function(s){return eye(X(s,27),62)})+two(function(s){return e(X(s,33),76,5.5,3.8,'#ff7f8f','opacity=".5"')})+shine,
+    redpanda:p('M96 100C118 104 120 82 110 72',0,'#d96f3f',13)+p('M113 94L108 88M116 84L108 82',0,'#f9d9b5',4)+two(function(s){return p('M'+X(s,20)+' 36L'+X(s,42)+' 20Q'+X(s,48)+' 38 '+X(s,36)+' 50Z','#fff3e6','#fff3e6',5)+p('M'+X(s,28)+' 36L'+X(s,39)+' 28Q'+X(s,42)+' 38 '+X(s,35)+' 44Z','#8c3f28')})+feet('#6e3526')+body('#ea8552','#d57040')+two(function(s){return e(X(s,20),54,9,5,'#fff3e6')+e(X(s,28),80,12,11,'#fff3e6')})+e(60,81,17,12,'#fff3e6')+nose(75)+cat.replace(/77/g,'81').replace(/82/g,'86')+eyes+blush+shine,
+    octopus:[22,41,60,79,98].map(function(x){return e(x,102,11,10,'#8fd9cb')}).join('')+body('#a5e8db','#8fd9cb')+[24,42,60,78,96].map(function(x){return e(x,105,3,2.4,'#fff','opacity=".7"')}).join('')+eyes+blush+e(60,80,4,4.6,'#8c2f49')+e(80,42,4,4,'#8fd9cb')+e(70,36,2.6,2.6,'#8fd9cb')+shine,
+    penguin:feet('#f6ae3c')+p('M14 70Q0 88 12 98Q24 92 22 74Z','#4c66a8')+p('M106 70Q120 88 108 98Q96 92 98 74Z','#4c66a8')+body('#6481c6','#5470b4')+p('M60 54C50 44 28 50 28 72C28 96 44 104 60 104S92 96 92 72C92 50 70 44 60 54Z','#fff')+p('M52 75Q60 70 68 75Q64 83 60 83T52 75Z','#f6ae3c')+eyes+blush+shine,
+    hedgehog:p('M6 84L12 70L6 60L18 54L16 40L30 40L32 26L45 30L52 17L62 27L73 18L78 30L91 27L92 41L105 42L103 55L115 62L108 72L114 86L100 100H20Z','#8f6a58','#8f6a58',6)+feet('#dfb48d')+p('M24 76C24 54 42 47 60 52S96 54 96 76C96 100 80 107 60 107S24 100 24 76Z','#ffe6cb')+ears(33,52,8,'#c99673','#f3b3a8')+nose(74)+smile.replace('76Q60 82 66 76','80Q60 86 66 80')+eyes+blush,
+    strawberry:body('#ff8096','#ee6a82','M16 62C16 38 36 29 60 29S104 38 104 62C104 88 82 110 60 110S16 88 16 62Z').replace(/<path d="M17[^>]*>/,'')+[[36,54],[60,52],[84,54],[24,68],[96,68],[40,94],[60,98],[80,94]].map(function(c){return e(c[0],c[1],2,3,'#ffe28a')}).join('')+p('M60 34L40 42L42 30L26 28L44 22L60 27L76 22L94 28L78 30L80 42Z','#6fbf73','#6fbf73',5)+p('M60 26Q60 14 68 12',0,'#4f9e58',5)+eyes+blush+smile,
+    cloud:e(28,82,22,20,'#fff')+e(92,82,22,20,'#fff')+e(42,56,24,23,'#fff')+e(76,54,26,25,'#fff')+e(60,84,38,23,'#fff')+p('M10 90C20 106 100 106 110 90C106 108 90 108 60 108S14 108 10 90Z','#d7e6fb')+eyes+blush+smile,
+    boba:p('M66 34L76 4',0,'#ff8fb3',9)+p('M22 36H98L90 100Q89 109 78 109H42Q31 109 30 100Z','#f0cfa8','#f0cfa8',6)+p('M20 40Q20 26 60 26T100 40Z','#fff7ea','#fff7ea',6)+[[42,100],[54,103],[67,102],[79,99],[48,92],[73,92],[60,94]].map(function(c){return e(c[0],c[1],5,5,'#6a4334')}).join('')+eyes+blush+smile+e(34,54,3.5,8,'#fff','opacity=".55"'),
+    jelly:p('M20 44Q20 29 35 29H85Q100 29 100 44V92Q100 109 84 109H36Q20 109 20 92Z','#8fdcf2')+p('M20 88Q24 101 60 101T100 88V92Q100 109 84 109H36Q20 109 20 92Z','#70cbe6')+p('M30 50Q30 39 41 39H58',0,'#fff',5)+[[78,44],[88,58],[32,96],[84,92],[68,38]].map(function(c){return star(c[0],c[1],3,'#fff6b0')}).join('')+eyes+blush+smile};
+  var x={
+    bow:p('M84 34L66 22Q62 34 68 44ZM84 34L104 24Q106 38 98 46Z','#ff6fa3','#ff6fa3',5)+e(84,35,6,6,'#e24f87'),
+    hat:p('M40 32L60 -6L80 32Q60 39 40 32Z','#8d7bf0','#8d7bf0',4)+p('M49 17Q60 23 70 15M44 27Q60 33 76 26',0,'#ffe28a',4)+e(60,-5,7,7,'#ff8fb3'),
+    crown:p('M37 32L34 8L48 20L60 3L72 20L86 8L83 32Q60 38 37 32Z','#ffce4a','#ffce4a',4)+e(60,24,4,4,'#ff6fa3')+e(47,26,3,3,'#6fc7e8')+e(73,26,3,3,'#6fc7e8'),
+    stars:p('M52 66Q60 62 68 66',0,'#ff6fa3',4)+star(40,67,14,'#ffe28a','#ff6fa3')+star(80,67,14,'#ffe28a','#ff6fa3')+e(40,68,3.6,4.4,DARK)+e(80,68,3.6,4.4,DARK),
+    daisy:daisy(34,39,'#fff')+daisy(51,31,'#ffb3d1')+daisy(69,31,'#fff')+daisy(86,39,'#ffb3d1'),
+    phones:p('M14 66C10 8 110 8 106 66',0,'#5b6bd6',6)+two(function(s){return p('M'+X(s,45)+' 56V78',0,'#8f9cf5',15)}),
+    scarf:p('M20 93Q60 107 100 93',0,'#35b6a5',12)+p('M82 97L88 113',0,'#35b6a5',12)+p('M36 96L34 101M56 99V105M74 98L76 103',0,'#fff',3)};
+  var h='';Object.keys(q).forEach(function(k){h+='<symbol id="q-'+k+'" viewBox="0 0 120 120" overflow="visible">'+q[k]+'</symbol>'});
+  Object.keys(x).forEach(function(k){h+='<symbol id="x-'+k+'" viewBox="0 0 120 120" overflow="visible">'+x[k]+'</symbol>'});
+  var d=document.createElement('div');d.id='sheet';d.hidden=true;d.innerHTML='<svg>'+h+'</svg>';document.body.appendChild(d)}
+
+/* ---------- stickers and cheering ---------- */
+var QUOTES=[]; /* from the private store: [{t: a few words, by, from}] */
+var CHEERS=['Squishtastic!','Boing!','Yes yes yes!','Look at you go!','Wobbly applause!','Sparkly!','Happy wiggle!','Dumpling approved!','High paw!','So good!','Brain: fluffy and strong.','Tiny parade for you!'];
+var SOFTLY=['Sneaky one.','That one is slippery.','Good try.','Nobody knows everything. Not even the quokka.','It will come round again.','Now you know it a bit more.'];
+var LINES=['The dumplings are cheering.','Somewhere, an axolotl is very proud of you.','The quokka was already smiling. Now it is smiling more.','Your brain did some excellent wobbling today.','The leopard would clap, but it has very round paws.','That was smooth. Like jelly, but cleverer.','The capybara saw everything. It is impressed, calmly.','Officially certified: one very good brain.','The llama told everyone. Sorry. It was excited.','You have earned a dramatic bow.','A tiny marching band is on its way.','Plot twist: you are great at this.'];
+var POKES=['Boing!','That tickles.','I am mostly marshmallow.','Again! Again!','Squish received.','I was having a very small nap.','You found my wobbly bit.','Hello up there.','Careful, I am full of soup.','My favourite subject is snacks.'];
+function allStickers(u){var o=[];Object.keys(S.prog[u]||{}).forEach(function(sid){var k=S.prog[u][sid].stk||{};Object.keys(k).forEach(function(t){o.push({t:+t,sid:sid,id:k[t]})})});return o.sort(function(a,b){return a.t-b.t})}
+function stickerName(id){var p=id.split('.'),x=EXTRAS.filter(function(e){return e[0]===p[1]})[0];return palName(p[0])+(x&&x[1]?' '+x[1]:'')}
+function stickerHTML(id,n){var p=id.split('.');return '<span class="stk l'+(p[2]||1)+'" style="--t:'+palBg(p[0])+'" role="img" aria-label="'+esc(stickerName(id))+'">'+art(p[0],p[1])+(n>1?'<em>×'+n+'</em>':'')+'</span>'}
+/* the first four are fixed friends; after that, one she does not have yet, until she has them all */
+function newSticker(have){
+  var got={},all=[];have.forEach(function(s){got[s.id.split('.').slice(0,2).join('.')]=1});
+  for(var i=0;i<4;i++)if(!got[PALS[i][0]+'.'])return PALS[i][0]+'.';
+  PALS.forEach(function(p){EXTRAS.forEach(function(x){all.push(p[0]+'.'+x[0])})});
+  var left=all.filter(function(k){return !got[k]});return pick(left.length?left:all)}
+/* called once as a session ends: what to celebrate, and the sticker, saved with the answers */
+function celebrate(u,sid,speed){
+  if(lookOf(u)!=='squish'||!user(u))return null;
+  var have=allStickers(u),t0=new Date();t0.setHours(0,0,0,0);var now=have.filter(function(s){return s.t>=+t0}),edge=function(s){return +s.id.split('.')[2]};
+  var lvl=speed||plan(u,sid).total?1:!toDo(user(u)).length&&!now.some(function(s){return edge(s)===3})?3:!now.some(function(s){return s.sid===sid&&edge(s)>1})?2:1;
+  var o={lvl:lvl,line:pick(LINES),id:'',quote:null};
+  if(lvl>1&&QUOTES.length){var n=S.settings.quoteAt||0;o.quote=QUOTES[n%QUOTES.length];S.settings.quoteAt=n+1}
+  if(!speed||!now.some(function(s){return s.id.slice(-2)==='.s'})){
+    o.id=newSticker(have)+'.'+lvl+(speed?'.s':'');var p=P(u,sid),k=p.stk||(p.stk={}),t=Date.now();while(k[t])t++;k[t]=o.id;if(!M.pending)addPending()}
+  save();return o}
+function still(){return window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches}
+var COLOURS=['#ff8fb8','#ffd257','#8fe3b4','#8ec5ff','#c79bff','#ffab7a'];
+function sweep(){var c=document.querySelector('.confetti');if(c)c.remove()}
+function confetti(lvl){
+  sweep();if(still())return;var d=document.createElement('div'),h='';d.className='confetti';d.setAttribute('aria-hidden','true');
+  for(var i=0;i<[0,26,44,64][lvl];i++)h+='<i'+(i%3?'':' class="r"')+' style="left:'+rnd(100)+'%;background:'+COLOURS[i%6]+';--x:'+R(-90,90)+'px;--r:'+R(-720,720)+'deg;animation-delay:'+rnd(lvl*350)+'ms"></i>';
+  d.innerHTML=h;document.body.appendChild(d);setTimeout(function(){d.remove()},2100+lvl*350)}
+document.addEventListener('pointerdown',sweep,true); /* any tap clears it */
+function prizeHTML(f,sid,score){
+  if(!f)return '<div class="card center">'+score+'</div>';
+  var head=f.lvl===3?'Everything is done. Take a bow!':f.lvl===2?subjName(sid)+': all done!':pick(['Lovely work!','Hooray!','You did it!','Well done, you!']);
+  var who=f.lvl===3?PALS.slice(0,8):f.lvl===2?PALS.slice(0,5):[];
+  return '<div class="card">'+(who.length?'<div class="parade">'+who.map(function(p,i){return art(p[0],'',' style="--i:'+i+'"')}).join('')+'</div>':'')
+    +'<div class="'+(f.id?'prize':'center')+'">'+(f.id?stickerHTML(f.id):'')+'<div><h2>'+esc(head)+'</h2>'+(f.id?'<p>New sticker: <b>'+esc(stickerName(f.id))+'</b></p>':'')
+    +(f.quote?'<p class="quote">“'+esc(f.quote.t)+'”<small>'+esc(f.quote.by)+', '+esc(f.quote.from)+'</small></p>':'<p class="sub" style="margin-top:6px">'+esc(f.line)+'</p>')+'<div style="margin-top:14px">'+score+'</div></div></div></div>'}
+function buddy(u){var b=(S.settings.buddy||{})[u];return palName(b)?b:'quokka'}
+function bookBtn(u){var a=allStickers(u);return '<button class="mode" data-act="stickers"><span class="n">'+a.length+'</span><span><b>Sticker book</b><small>'+(a.length?'Latest: '+esc(stickerName(a[a.length-1].id)):'Finish a session to get your first sticker.')+'</small></span><span class="go">›</span></button>'}
+function viewStickers(){
+  var a=allStickers(V.u),by={},kinds=0,b=buddy(V.u);
+  a.forEach(function(s){var p=s.id.split('.'),k=p[0]+'.'+p[1],o=by[k]||(kinds++,by[k]={n:0,l:1});o.n++;o.l=Math.max(o.l,+p[2]||1)});
+  var has=function(c){return EXTRAS.some(function(x){return by[c+'.'+x[0]]})},row=function(c){return '<h2>'+esc(c[1])+'</h2><div class="book">'+EXTRAS.map(function(x){var k=c[0]+'.'+x[0],o=by[k];return o?stickerHTML(k+'.'+o.l,o.n):'<span class="stk none"></span>'}).join('')+'</div>'};
+  return top('Sticker book','subjects',kinds+' of '+PALS.length*EXTRAS.length)+'<div class="stack"><div class="card"><h2>Your buddy</h2><p class="sub" style="margin:4px 0 12px">Tap one to swap. You can choose anyone you have a sticker of.</p><div class="pals">'
+    +PALS.filter(function(c,i){return i<4||has(c[0])}).map(function(c){return '<button data-act="buddy" data-id="'+c[0]+'" aria-label="'+esc(c[1])+'" aria-pressed="'+(c[0]===b)+'" style="--t:'+c[2]+'">'+art(c[0])+'</button>'}).join('')+'</div></div>'
+    +'<p class="sub">You get one sticker for each session. A gold edge means you finished a subject. A rainbow edge means you finished the whole day.</p>'
+    +(a.length?PALS.filter(function(c){return has(c[0])}).map(row).join(''):'<div class="card"><h2>Empty, for now</h2><p class="sub" style="margin-top:6px">Finish one session and your first sticker lands here.</p></div>')
+    +(a.length&&PALS.some(function(c){return !has(c[0])})?'<p class="sub">'+many(PALS.filter(function(c){return !has(c[0])}).length,'more friend')+' still to meet.</p>':'')+'</div>'}
 
 /* ---------- views ---------- */
 var HELP='<button class="btn ghost sm" data-act="help">Help</button>';
@@ -490,10 +686,10 @@ function viewWho(){
 function viewSubjects(){
   var u=user(V.u);if(!u)return viewWho();
   var todo=toDo(u),any=u.subjects.some(function(s){return plan(u.id,s).did});
-  var h=top(u.name,'who','',true)+'<div class="stack">'+warn()+(todo.length?'<h2>'+(any?'Next: ':'Start with ')+esc(subjName(todo[0]))+'</h2><p class="sub">Tap the subject with the blue edge. Inside, it tells you what to do. Then come back here for the next one.</p>':'<h2>Done for today ✓</h2><p class="sub">Well done. Come back tomorrow, or tap a subject to do a little more.</p>')+(spent(u.id,'',today())>=60?'<p>You have practised for <b>'+mins(spent(u.id,'',today()))+'</b> today.</p>':'')+'<div class="tiles">';
+  var h=top(u.name,'who','',true)+'<div class="stack">'+warn()+(fun()?'<div class="hero"><button class="pal" data-act="squish" aria-label="Squish '+esc(palName(buddy(u.id)))+'">'+art(buddy(u.id))+'</button><div class="says">':'')+(todo.length?'<h2>'+(any?'Next: ':'Start with ')+esc(subjName(todo[0]))+'</h2><p class="sub">Tap the subject with the bright edge. Inside, it tells you what to do. Then come back here for the next one.</p>':'<h2>Done for today ✓</h2><p class="sub">Well done. Come back tomorrow, or tap a subject to do a little more.</p>')+(spent(u.id,'',today())>=60?'<p>You have practised for <b>'+mins(spent(u.id,'',today()))+'</b> today.</p>':'')+(fun()?'<p class="palsay" id="palsay" role="status"></p></div></div>':'')+'<div class="tiles">';
   inOrder(u.subjects).forEach(function(s){var c=counts(u.id,s),pl=plan(u.id,s),on=startsOn(u.id,s),mg=s==='magpie',has=c.total>0||speedOn(u.id,s)||(mg&&!!PACKS[magFile(u.id)]);
-    h+='<button class="tile'+(has?'':' soon')+(s===todo[0]?' next':'')+'" data-act="subject" data-id="'+esc(s)+'"><b>'+esc(subjName(s))+'</b><small>'+(!has?(on?'Starts '+longDay(on):'No cards yet'):pl.total?headline(pl):mg?'Found a good word? Add it here':'Done for today ✓')+(spent(u.id,s,today())?' · '+short(spent(u.id,s,today())):'')+'</small></button>'});
-  h+='</div></div>';return h}
+    h+='<button class="tile'+(has?'':' soon')+(s===todo[0]?' next':'')+'" data-act="subject" data-id="'+esc(s)+'"'+(fun()?' style="--t:'+palBg(palFor(s))+'">'+art(palFor(s)):'>')+'<b>'+esc(subjName(s))+'</b><small>'+(!has?(on?'Starts '+longDay(on):'No cards yet'):pl.total?headline(pl):mg?'Found a good word? Add it here':'Done for today ✓')+(spent(u.id,s,today())?' · '+short(spent(u.id,s,today())):'')+'</small></button>'});
+  h+='</div>'+(fun()?bookBtn(u.id):'')+'</div>';return h}
 
 function viewSubject(){
   if(V.sid==='magpie')return viewMagpie();
@@ -512,7 +708,7 @@ function viewSubject(){
   }
   if(spd)h+='<button class="mode" data-act="speedpick"><span class="n">⏱</span><span><b>Speed round</b><small>Ten mental-maths questions against the clock.</small></span><span class="go">›</span></button>';
   var k=streak(V.u),td=p.days[today()]||0;
-  h+='<div class="stats"><div class="stat"><b>'+short(spent(V.u,sid,today()))+'</b><span>spent today</span></div><div class="stat"><b>'+td+'</b><span>answers today</span></div><div class="stat"><b>'+k+'</b><span>days in a row</span></div><div class="stat"><b>'+c.known+'</b><span>of '+c.total+' cards known</span></div></div></div>';
+  h+='<div class="stats"><div class="stat"><b>'+short(spent(V.u,sid,today()))+'</b><span>spent today</span></div><div class="stat"><b>'+td+'</b><span>answers today</span></div><div class="stat"><b>'+(fun()?allStickers(V.u).length+'</b><span>stickers':k+'</b><span>days in a row')+'</span></div><div class="stat"><b>'+c.known+'</b><span>of '+c.total+' cards known</span></div></div></div>';
   return h}
 
 /* ---------- sessions ---------- */
@@ -540,14 +736,14 @@ function submit(given){
   if(!ses||ses.ans)return;var it=ses.queue[ses.i],c=it.c,ms=Date.now()-ses.qt,r=check(c,given);
   if(r.near&&!it.nudged){it.nudged=true;it.near=r.near;ses.buf=given;render();return}
   done1(ses.mode==='learn'?c.wid||c.id:c.id);
-  it.asks++;ses.ans={ok:r.ok,given:given,note:r.note||'',ms:ms};
+  it.asks++;ses.ans={ok:r.ok,given:given,note:r.note||'',ms:ms,cheer:pick(r.ok?CHEERS:SOFTLY)};
   logAnswer(ses.u,ses.sid,c.id,r.ok,ms,ses.mode.charAt(0));
   if(it.first){if(r.ok)ses.right++;else ses.misses.push(c);if(ses.mode!=='learn')grade(ses.u,ses.sid,c,r.ok,ms,ses.mode);else it.firstOk=r.ok}
   if(!r.ok&&it.asks<3&&ses.mode!=='check')ses.queue.push({c:c,first:false,asks:it.asks,firstOk:false});
   else if(ses.mode==='learn')grade(ses.u,ses.sid,c,it.first?r.ok:false,ms,'learn');
   keepTime();save();render();if(c.kind==='text'||c.way)if(c.lang==='fr'&&ses.ans)say(c.say,c.lang)}
-function next(){if(!ses)return;if(ses.phase==='intro'){ses.introI++;if(ses.introI>=ses.intro.length){ses.phase='quiz';ses.i=0;prepare()}render();window.scrollTo(0,0);hear();return}
-  ses.i++;if(ses.i>=ses.queue.length){ses.secs=clockOff();go('summary',{u:ses.u,sid:ses.sid});syncSoon();return}prepare();render();window.scrollTo(0,0);hear()}
+function next(){if(!ses)return;if(ses.phase==='intro'){ses.introI++;if(ses.introI>=ses.intro.length){ses.phase='quiz';ses.i=0;prepare()}entering=true;render();window.scrollTo(0,0);hear();return}
+  ses.i++;if(ses.i>=ses.queue.length){ses.secs=clockOff();ses.fun=celebrate(ses.u,ses.sid);go('summary',{u:ses.u,sid:ses.sid});if(ses.fun)confetti(ses.fun.lvl);syncSoon();return}prepare();entering=true;render();window.scrollTo(0,0);hear()}
 /* a listening card speaks as it appears */
 function nowCard(){return ses.phase==='intro'?ses.intro[ses.introI]:ses.queue[ses.i].c}
 function hear(){var c=ses&&nowCard();if(c&&c.way==='hear'&&!ses.ans)say(c.say,c.lang)}
@@ -574,21 +770,21 @@ function viewSession(){
     h=top(title,'quit',(ses.introI+1)+' of '+ses.intro.length)+'<div class="stack"><p class="sub">Read each one. You will be asked them all in a moment.</p><div class="card"><p class="tag">'+esc(famLabel(c))+'</p>'+picHTML(c)+'<div class="q'+(plain(c.q).length>70?' long':'')+'">'+c.q+'</div>'+sayBtn(c)+'<div class="fb ok" style="background:transparent"><h3>Answer</h3><div class="ans">'+c.show+'</div>'+(c.guess?'<div class="small">You guessed: '+esc(c.guess)+'</div>':'')+(c.ex?'<div class="small">'+c.ex+'</div>':'')+found(c)+(c.more?'<div class="small">'+c.more+'</div>':'')+'</div></div><button class="btn" data-act="next">Got it</button></div>';
     return h}
   var it=ses.queue[ses.i];c=it.c;var pct=Math.round(100*ses.i/ses.queue.length);
-  h='<div class="top"><button class="back" data-act="quit" aria-label="Stop">×</button><div class="bar"><i style="width:'+pct+'%"></i></div><span class="chip">'+(ses.i+1)+' of '+ses.queue.length+'</span></div><div class="stack"><div class="card"><p class="tag">'+esc(famLabel(c))+(it.first?'':' · try again')+'</p>'+picHTML(c)+'<div class="q'+(plain(c.q).length>70?' long':'')+'">'+c.q+'</div>'+(c.gap&&!ses.ans?'<p class="center" style="margin-top:12px">'+c.gap+'</p>':'')+(c.hint&&!ses.ans?'<p class="hint">'+esc(c.hint)+'</p>':'')+(c.way&&(c.way!=='word'||ses.ans)?sayBtn(c):'');
+  h='<div class="top"><button class="back" data-act="quit" aria-label="Stop">×</button><div class="bar"><i style="width:'+pct+'%"></i>'+(fun()?art(buddy(ses.u),'',' style="left:'+pct+'%"'):'')+'</div><span class="chip">'+(ses.i+1)+' of '+ses.queue.length+'</span></div><div class="stack"><div class="card"><p class="tag">'+esc(famLabel(c))+(it.first?'':' · try again')+'</p>'+picHTML(c)+'<div class="q'+(plain(c.q).length>70?' long':'')+'">'+c.q+'</div>'+(c.gap&&!ses.ans?'<p class="center" style="margin-top:12px">'+c.gap+'</p>':'')+(c.hint&&!ses.ans?'<p class="hint">'+esc(c.hint)+'</p>':'')+(c.way&&(c.way!=='word'||ses.ans)?sayBtn(c):'');
   if(c.kind==='num'||c.kind==='frac'){h+=entryHTML(c);if(!ses.ans)h+=padHTML(c.kind)}
   else if(c.kind==='text')h+=typeHTML(c,it);
   else if(c.kind==='yn'){h+='<div class="yn">'+['yes','no'].map(function(v){var cls='opt';if(ses.ans){if(v===c.a)cls+=' right';else if(v===ses.ans.given)cls+=' wrong'}return '<button class="'+cls+'" data-opt="'+v+'"'+(ses.ans?' disabled':'')+'>'+(v==='yes'?'Yes':'No')+'</button>'}).join('')+'</div>'}
   else{h+='<div class="opts">'+ses.opts.map(function(o,i){var cls='opt';if(ses.ans){if(o===c.a)cls+=' right';else if(i===ses.ans.given)cls+=' wrong'}return '<button class="'+cls+'" data-opt="'+i+'"'+(ses.ans?' disabled':'')+'>'+o+'</button>'}).join('')+'</div>'}
   h+='</div>';
   if(ses.ans){var a=ses.ans;
-    h+='<div class="fb '+(a.ok?'ok':'no')+'" role="status"><h3>'+(a.ok?'Correct':'Not quite')+(a.ok?' · '+secs(a.ms):'')+'</h3>'+(a.ok?'':'<div>The answer is</div><div class="ans">'+c.show+'</div>')+(a.note?'<div>'+esc(a.note)+'</div>':'')+(c.ex?'<div class="small">'+c.ex+'</div>':'')+found(c)+'</div><button class="btn" data-act="next">'+(ses.i+1>=ses.queue.length?'Finish':'Next')+'</button>'}
+    h+='<div class="fb '+(a.ok?'ok':'no')+'" role="status">'+(fun()?'<div class="cheer'+(a.ok?'':' soft')+'"><div><h3>'+(a.ok?'Correct':'Not quite')+'</h3><p>'+esc(a.cheer)+'</p></div>'+art(a.ok?buddy(ses.u):'dumpling')+'</div>':'<h3>'+(a.ok?'Correct':'Not quite')+(a.ok?' · '+secs(a.ms):'')+'</h3>')+(a.ok?'':'<div>The answer is</div><div class="ans">'+c.show+'</div>')+(a.note?'<div>'+esc(a.note)+'</div>':'')+(c.ex?'<div class="small">'+c.ex+'</div>':'')+found(c)+'</div><button class="btn" data-act="next">'+(ses.i+1>=ses.queue.length?'Finish':'Next')+'</button>'}
   return h+'</div>'}
 function dayTimes(u){var us=user(u),t=today(),l=Object.keys(S.prog[u]||{}).filter(function(x){return spent(u,x,t)});
   return us&&l.length?'<div class="list"><div><div class="grow"><b>Your time today</b></div><div><b>'+short(spent(u,'',t))+'</b></div></div>'+inOrder(l).map(function(x){return '<div><div class="grow">'+esc(subjName(x))+'</div><div>'+short(spent(u,x,t))+'</div></div>'}).join('')+'</div>':''}
 function viewSummary(){
   if(!ses)return viewSubject();
   var c=counts(ses.u,ses.sid,picked(ses.u,ses.sid)),title=STEP[ses.mode]+' done';
-  var h=top(title,'subject')+'<div class="stack"><div class="card center"><div class="big">'+ses.right+'<span style="font-size:28px"> / '+ses.total+'</span></div><p class="sub">right first time</p><p style="margin-top:10px">This took <b>'+mins(ses.secs||0)+'</b>.</p></div>'+dayTimes(ses.u);
+  var h=top(title,'subject')+'<div class="stack">'+prizeHTML(fun()&&ses.fun,ses.sid,'<div class="big">'+ses.right+'<span style="font-size:28px"> / '+ses.total+'</span></div><p class="sub">right first time</p><p style="margin-top:10px">This took <b>'+mins(ses.secs||0)+'</b>.</p>')+dayTimes(ses.u);
   if(ses.misses.length){h+='<h2>Worth another look</h2><div class="list">'+ses.misses.map(function(m){return '<div><div class="grow">'+m.q+'</div><div><b>'+m.show+'</b></div></div>'}).join('')+'</div>';
     if(ses.mode==='check')h+='<p class="sub">These move to Learn, where each is explained before you try it again.</p>'}
   var pl=plan(ses.u,ses.sid,picked(ses.u,ses.sid)),more=c.due?'review':c.unseen?'check':c.learn?'learn':'',todo=toDo(user(ses.u)).filter(function(x){return x!==ses.sid});
@@ -611,7 +807,7 @@ function submitSpeed(){
   sp.last={ok:ok,a:sp.cur.a,q:sp.cur.q};
   var p=P(sp.u,sp.sid),t=today();p.days[t]=(p.days[t]||0)+1;addPending();
   if(sp.n>=SPEED_N){var rec=p.speed[sp.id]||(p.speed[sp.id]={best:null,hist:[]});rec.hist.push([t,sp.right,sp.ms]);if(rec.hist.length>30)rec.hist.shift();
-    sp.newBest=!rec.best||sp.right>rec.best.score||(sp.right===rec.best.score&&sp.ms<rec.best.ms);if(sp.newBest)rec.best={score:sp.right,ms:sp.ms,date:t};save();go('speeddone',{u:sp.u,sid:sp.sid});syncSoon();return}
+    sp.newBest=!rec.best||sp.right>rec.best.score||(sp.right===rec.best.score&&sp.ms<rec.best.ms);if(sp.newBest)rec.best={score:sp.right,ms:sp.ms,date:t};save();sp.fun=celebrate(sp.u,sp.sid,true);go('speeddone',{u:sp.u,sid:sp.sid});if(sp.fun)confetti(1);syncSoon();return}
   save();nextSpeed();render()}
 function viewSpeed(){
   if(!sp)return viewSubject();
@@ -620,7 +816,7 @@ function viewSpeed(){
   return h+'</div>'}
 function viewSpeedDone(){
   if(!sp)return viewSubject();var g=gen(sp.id),rec=P(sp.u,sp.sid).speed[sp.id];
-  var h=top(g.name,'speedpick')+'<div class="stack"><div class="card center"><div class="big">'+sp.right+'<span style="font-size:28px"> / '+SPEED_N+'</span></div><p class="sub">in '+secs(sp.ms)+' · '+secs(sp.ms/SPEED_N)+' a question</p>'+(sp.newBest?'<p style="margin-top:10px;color:var(--good);font-family:var(--display);font-size:22px">New best</p>':'<p class="sub" style="margin-top:10px">Best so far: '+rec.best.score+' / '+SPEED_N+' in '+secs(rec.best.ms)+'</p>')+'</div>';
+  var h=top(g.name,'speedpick')+'<div class="stack">'+prizeHTML(fun()&&sp.fun,sp.sid,'<div class="big">'+sp.right+'<span style="font-size:28px"> / '+SPEED_N+'</span></div><p class="sub">in '+secs(sp.ms)+' · '+secs(sp.ms/SPEED_N)+' a question</p>'+(sp.newBest?'<p style="margin-top:10px;color:var(--good);font-family:var(--display);font-size:22px">New best</p>':'<p class="sub" style="margin-top:10px">Best so far: '+rec.best.score+' / '+SPEED_N+' in '+secs(rec.best.ms)+'</p>'));
   if(sp.misses.length)h+='<h2>Slips</h2><div class="list">'+sp.misses.map(function(m){return '<div><div class="grow">'+m.q+'</div><div>you put '+esc(m.g)+' · <b>'+m.a+'</b></div></div>'}).join('')+'</div>';
   return h+'<button class="btn" data-act="speed" data-id="'+sp.id+'">Go again</button><button class="btn ghost" data-act="speedpick">Pick another round</button></div>'}
 
@@ -663,8 +859,9 @@ var MAGHOW='<ol class="how"><li>Find a word or phrase you like, or don’t know,
 function viewHelp(){
   var d=function(t,b){return '<div class="card"><h2>'+t+'</h2>'+b+'</div>'};
   return top('What to do','helpback')+'<div class="stack">'
-    +d('Every day','<ol class="how"><li>Tap your name.</li><li>Tap the subject with the blue edge.</li><li>Do what the box at the top says: tap <b>Start</b> and answer the questions.</li><li>When the subject says <b>Done for today ✓</b>, go on to the next one.</li><li>When every subject is done, you can stop.</li></ol>')
+    +d('Every day','<ol class="how"><li>Tap your name.</li><li>Tap the subject with the bright edge.</li><li>Do what the box at the top says: tap <b>Start</b> and answer the questions.</li><li>When the subject says <b>Done for today ✓</b>, go on to the next one.</li><li>When every subject is done, you can stop.</li></ol>')
     +d('What the words mean','<ul class="how"><li><b>Learn</b> is for new words and cards, and maths cards you missed. The app shows you the answer first, then asks you.</li><li><b>Review</b> is for cards you have done before, here or in Anki. Nothing is explained first. They come back just before you would forget them.</li><li><b>Speed round</b> is ten quick maths questions against the clock. It is extra.</li></ul>')
+    +(fun()?d('Stickers','<p class="sub" style="margin-top:8px">You get a sticker each time you finish a session. They are kept in your <b>Sticker book</b>, under the subjects. Tap your buddy to squish it.</p>'):'')
     +d('Adding a word to Magpie',MAGHOW)
     +d('If you are stuck','<ul class="how"><li>Don’t know the answer? Have a guess, or tap <b>I don’t know</b> if you see it. Wrong answers help the app choose what to teach you.</li><li>Need to stop? Tap <b>×</b>. Your answers are saved.</li><li>No internet? Carry on. Everything still works.</li><li>Something looks wrong? Show a parent.</li></ul>')
     +d('For parents','<p class="sub" style="margin-top:8px">Tap <b>Parent</b> on the first screen. <b>Progress</b> shows how it is going. <b>Settings</b> changes how many minutes and how many new words each subject has a day. <b>People and subjects</b> shows or hides a subject.</p>')+'</div>'}
@@ -819,7 +1016,8 @@ function parentSettings(){
   var pickd=function(set,k,label,opts,now,sug){return '<div><label for="'+set+'-'+esc(k)+'">'+label+'</label><select id="'+set+'-'+esc(k)+'" data-day="'+set+'" data-k="'+esc(k)+'">'+[0].concat(opts).map(function(o){return '<option value="'+o+'"'+(o===now?' selected':'')+'>'+(o<0?'No limit':o||'Suggested ('+sug+')')+'</option>'}).join('')+'</select></div>'};
   var day=S.users.map(function(u){return inOrder(u.subjects).filter(function(sid){return cardsFor(u.id,sid).length}).map(function(sid){var k=u.id+'/'+sid,pl=plan(u.id,sid);
     return '<h3>'+esc((S.users.length>1?u.name+': ':'')+subjName(sid))+'</h3>'+pickd('mins',k,'Minutes',[5,10,15,20,30,-1],(s.mins||{})[k]||0,(CATALOGUE[sid]||{}).mins||'no limit')+pickd('most',k,pl.cold?'Most cards to check that have not been tried here':pl.words?'Most new words':'Most new cards',[1,2,3,4,5,8,10,15,20,30,40],(s.most||{})[k]||0,suggested(u.id,sid))}).join('')}).join('');
-  return (day?'<div class="card stack"><h2>Each day</h2><p class="sub">Reviews come first, then new words if there is time. Reviews that do not fit wait until tomorrow.</p>'+day+'</div>':'')+'<div class="card stack"><div><label for="learnSize">New cards in one Learn set</label>'+sel('learnSize',s.learnSize,[3,5,8,10])+'</div><div><label for="reviewCap">Most cards in one Review</label>'+sel('reviewCap',s.reviewCap,[15,20,30,40,60])+'</div><div><label for="checkSize">Cards in one Review of cards not tried here yet</label>'+sel('checkSize',s.checkSize,[10,20,30])+'</div><div class="row"><button class="btn sm'+(s.seenBefore?'':' ghost')+'" data-act="seen" aria-pressed="'+s.seenBefore+'">'+(s.seenBefore?'Ask first is on':'Ask first is off')+'</button><span class="sub grow">On: maths cards not yet tried here are asked in Review, and only the ones missed go to Learn. Right for cards already met in Anki. Off: every new card is taught first, as English and French always are.</span></div></div><div class="card stack"><h3>Change the PIN</h3><div><label for="pin1">New PIN</label><input id="pin1" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div><button class="btn sm" data-act="setpin">Save PIN</button><p class="sub" id="pinmsg"></p></div>'+credits()+'<p class="sub">Version '+VERSION+'</p>'}
+  var look='<div class="card stack"><h2>Look</h2><p class="sub">Squishy friends adds characters, confetti and stickers once a profile is open. Plain is the simple look. Stickers are kept either way.</p>'+S.users.map(function(u){return '<div class="row" role="group" aria-label="Look for '+esc(u.name)+'"><span class="grow">'+esc(u.name)+'</span>'+LOOKS.map(function(l){var on=lookOf(u.id)===l[0];return '<button class="btn sm'+(on?'':' ghost')+'" data-act="look" data-u="'+esc(u.id)+'" data-id="'+l[0]+'" aria-pressed="'+on+'">'+l[1]+'</button>'}).join('')+'</div>'}).join('')+'</div>';
+  return look+(day?'<div class="card stack"><h2>Each day</h2><p class="sub">Reviews come first, then new words if there is time. Reviews that do not fit wait until tomorrow.</p>'+day+'</div>':'')+'<div class="card stack"><div><label for="learnSize">New cards in one Learn set</label>'+sel('learnSize',s.learnSize,[3,5,8,10])+'</div><div><label for="reviewCap">Most cards in one Review</label>'+sel('reviewCap',s.reviewCap,[15,20,30,40,60])+'</div><div><label for="checkSize">Cards in one Review of cards not tried here yet</label>'+sel('checkSize',s.checkSize,[10,20,30])+'</div><div class="row"><button class="btn sm'+(s.seenBefore?'':' ghost')+'" data-act="seen" aria-pressed="'+s.seenBefore+'">'+(s.seenBefore?'Ask first is on':'Ask first is off')+'</button><span class="sub grow">On: maths cards not yet tried here are asked in Review, and only the ones missed go to Learn. Right for cards already met in Anki. Off: every new card is taught first, as English and French always are.</span></div></div><div class="card stack"><h3>Change the PIN</h3><div><label for="pin1">New PIN</label><input id="pin1" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div><button class="btn sm" data-act="setpin">Save PIN</button><p class="sub" id="pinmsg"></p></div>'+credits()+'<p class="sub">Version '+VERSION+'</p>'}
 var LICENCE={'by':['CC BY 2.0','https://creativecommons.org/licenses/by/2.0/'],'by-sa':['CC BY-SA 2.0','https://creativecommons.org/licenses/by-sa/2.0/'],'apache-2.0':['Apache 2.0','https://www.apache.org/licenses/LICENSE-2.0'],'cc0':['CC0','https://creativecommons.org/publicdomain/zero/1.0/']};
 function credits(){var all=[];Object.keys(PACKS).forEach(function(f){all=all.concat(PACKS[f].credits||[])});if(!all.length)return '';
   return '<h3>Picture credits</h3><p class="sub">Made smaller to fit. Every other picture was drawn for these cards.</p><div class="list">'+all.map(function(x){var l=LICENCE[x.license]||[x.license,''];
@@ -831,6 +1029,7 @@ function parentBackup(){
    Cards come down from, and results go up to, one private GitHub repository:
      cards/packs.json and the packs it names     read only here
      results/<person>.json                       that person's progress, merged and never simply overwritten
+     fun/quotes.json                             short quotes for the end of a subject or a day, read only here
      devices/<device>.json                       written once, when a key is tested
      magpie/<person>/words.json                  the cards made from a person's own words, read only here
      magpie/<person>/collected.json              what they collected, their sentences and a parent's choices, merged
@@ -862,6 +1061,7 @@ function mergeSubject(a,b){
       if(!c||(n.t||0)>(c.t||0)||((n.t||0)===(c.t||0)&&canon(n)>canon(c)))o.cards[k]=n});
     Object.keys(x.days||{}).forEach(function(k){o.days[k]=Math.max(o.days[k]||0,x.days[k])});
     Object.keys(x.time||{}).forEach(function(k){o.time=o.time||{};var n=x.time[k],c=o.time[k];if(!c||n[0]>c[0]||(n[0]===c[0]&&canon(n)>canon(c)))o.time[k]=n});
+    Object.keys(x.stk||{}).forEach(function(k){o.stk=o.stk||{};if(!(k in o.stk)||x.stk[k]>o.stk[k])o.stk[k]=x.stk[k]});
     Object.keys(x.speed||{}).forEach(function(k){var n=x.speed[k],c=o.speed[k]||(o.speed[k]={best:null,hist:[]}),nb=n.best;
       c.hist=union(c.hist,n.hist,30);
       if(nb&&(!c.best||nb.score>c.best.score||(nb.score===c.best.score&&nb.ms<c.best.ms)))c.best=nb})});
@@ -913,9 +1113,13 @@ async function pullCards(t){
   var names=Object.keys(got);
   for(i=0;i<names.length;i++){await storePut(names[i],got[names[i]]);setPack(names[i],got[names[i]]);M.shas['cards/'+names[i]]=t['cards/'+names[i]]}
   if(feed!==FEED){await storePut('packs.json',feed);FEED=feed;M.shas['cards/packs.json']=ps}
-  await pullMagpie(t,feed);
+  await pullMagpie(t,feed);await pullFun(t);
   packError='';saveM();applyFeed()}
 /* a damaged word file must not stop the other subjects, so the old one is kept */
+async function pullFun(t){
+  var p='fun/quotes.json',sha=t[p];if(!sha||(QUOTES.length&&M.shas[p]===sha))return;
+  var j=null;try{j=await blob(sha)}catch(e){return}
+  if(j&&Array.isArray(j.quotes)){await storePut('quotes.json',j);QUOTES=j.quotes;M.shas[p]=sha}}
 async function pullMagpie(t,feed){
   var ids=Object.keys(feed.people);
   for(var i=0;i<ids.length;i++){var path='magpie/'+ids[i]+'/words.json',f=magFile(ids[i]),sha=t[path];
@@ -1007,7 +1211,8 @@ setInterval(function(){if(M.on&&(owed()||M.err)&&!busy()&&document.visibilitySta
 
 /* ---------- render and events ---------- */
 function render(){
-  var f={who:viewWho,subjects:viewSubjects,subject:viewSubject,session:viewSession,summary:viewSummary,speedpick:viewSpeedPick,speed:viewSpeed,speeddone:viewSpeedDone,parent:viewParent,magadd:viewMagAdd,magpick:viewMagPick,magguess:viewMagGuess,maguse:viewMagUse,magbook:viewMagBook,help:viewHelp}[V.name]||viewWho;
+  dress();app.classList.toggle('in',entering);app.classList.toggle('quick',V.name==='session'||V.name==='speed');entering=false; /* things move only as a screen opens, not on each key */
+  var f={who:viewWho,subjects:viewSubjects,subject:viewSubject,session:viewSession,summary:viewSummary,speedpick:viewSpeedPick,speed:viewSpeed,speeddone:viewSpeedDone,parent:viewParent,magadd:viewMagAdd,magpick:viewMagPick,magguess:viewMagGuess,maguse:viewMagUse,magbook:viewMagBook,help:viewHelp,stickers:viewStickers}[V.name]||viewWho;
   app.innerHTML=f();
   if(V.name==='magpick')drawPage();
   var box=document.getElementById('ans');if(box){box.focus();box.setSelectionRange(box.value.length,box.value.length)}}
@@ -1033,6 +1238,10 @@ app.addEventListener('click',function(e){
   else if(a==='user')go('subjects',{u:id})
   else if(a==='help')go('help',{from:V})
   else if(a==='helpback'){var fr0=V.from||{name:'who'};go(fr0.name,fr0)}
+  else if(a==='stickers')go('stickers',{u:V.u})
+  else if(a==='buddy'){(S.settings.buddy||(S.settings.buddy={}))[V.u]=id;save();render()}
+  else if(a==='squish'){b.classList.remove('boing');void b.offsetWidth;b.classList.add('boing');msg('palsay',pick(POKES))}
+  else if(a==='look'){(S.settings.look||(S.settings.look={}))[b.dataset.u]=id;save();render()}
   else if(a==='subjects')go('subjects',{u:V.u})
   else if(a==='subject')go('subject',{u:V.u,sid:id||V.sid})
   else if(a==='start')startSession(b.dataset.mode)
@@ -1093,13 +1302,16 @@ async function loadCards(){
     if(j&&j.cards)setPack(files[i],j);
     else{delete M.shas['cards/'+files[i]];packError='Some cards could not be loaded. Connect to the internet and open the app again.'}}
   for(var id in feed.people){var w=null;try{w=await get(magFile(id))}catch(e){}if(w&&w.words)setPack(magFile(id),w);else delete M.shas['magpie/'+id+'/words.json']}}
+/* after the first screen is up, so it never holds it back */
+async function loadFun(){var j=null;try{j=await storeGet('quotes.json')}catch(e){}if(!j&&!M.on)try{j=await getJSON('quotes.json')}catch(e){}
+  if(j&&Array.isArray(j.quotes)&&!QUOTES.length)QUOTES=j.quotes}
 async function boot(){
   try{localStorage.setItem(KEY+'.t','1');localStorage.removeItem(KEY+'.t')}catch(e){memoryOnly=true}
   await loadCards();applyFeed();
   window.__study={bestVoice:bestVoice,S:function(){return S},M:function(){return M},ses:function(){return ses},sp:function(){return sp},cardsFor:cardsFor,render:render,FEED:function(){return FEED},applyFeed:applyFeed,plan:plan,timing:timing,mergeProg:mergeProg,mergeMag:mergeMag,syncNow:syncNow};render();
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
-  if(M.on)syncNow()}
+  loadFun().then(function(){if(M.on)syncNow()})}
 boot();
 })();
 </script>
