@@ -102,6 +102,16 @@ p{margin:0}
 canvas.page{display:block;margin:0 auto;max-width:100%;border:1px solid var(--line);border-radius:12px;touch-action:none;cursor:crosshair}
 label.btn{display:flex;align-items:center;justify-content:center;margin:0;color:var(--accent-ink);font-size:inherit}label.btn.ghost{color:inherit}
 label.btn input{position:absolute;opacity:0;width:1px;height:1px}label.btn:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+img.shot{display:block;width:100%;border-radius:14px;border:1px solid var(--line)}
+img.fig{display:block;max-width:100%;max-height:420px;margin:0 auto;border-radius:14px;background:#fff;padding:8px}
+.part{border-top:2px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px}
+.where{background:var(--key);border-radius:14px;padding:8px 14px;align-self:flex-start}
+.sline{display:flex;align-items:center;gap:10px;font-size:24px}.sline input{max-width:340px;min-height:60px;font-size:24px}
+.pickl{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.pickl .btn{padding:0;font-size:26px}
+.qnav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.qnav button{min-width:48px;min-height:48px;border-radius:16px;border:2px solid var(--line);background:var(--panel)}
+.qnav .full{background:var(--good-bg);border-color:var(--good)}.qnav [aria-current]{border-color:var(--accent);border-width:3px}
+.pgrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.pgrow .grow{flex:1 1 180px}label.btn.sm{display:inline-flex}
+details{margin-top:8px}summary{min-height:40px;cursor:pointer;color:var(--accent);padding:6px 0}.card.did{border-color:var(--good)}
 .crop{display:block;width:100%;max-height:190px;object-fit:contain;border-radius:10px;background:var(--key);margin-bottom:10px}
 .found{border-left:4px solid var(--accent);padding-left:12px}
 .fb.ok h3{color:var(--good)}.fb.no h3{color:var(--bad)}
@@ -232,7 +242,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 <script>
 (function(){
 'use strict';
-var KEY='studyapp.v1', VERSION='1.10.1 (2 Jan 2027)';
+var KEY='studyapp.v1', VERSION='1.11 (2 Jan 2027)';
 var app=document.getElementById('app');
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function pad2(n){return String(n).padStart(2,'0')}
@@ -641,10 +651,10 @@ function newSticker(have){
   PALS.forEach(function(p){EXTRAS.forEach(function(x){all.push(p[0]+'.'+x[0])})});
   var left=all.filter(function(k){return !got[k]});return pick(left.length?left:all)}
 /* called once as a session ends: what to celebrate, and the sticker, saved with the answers */
-function celebrate(u,sid,speed){
+function celebrate(u,sid,speed,one){
   if(lookOf(u)!=='squish'||!user(u))return null;
   var have=allStickers(u),t0=new Date();t0.setHours(0,0,0,0);var now=have.filter(function(s){return s.t>=+t0}),edge=function(s){return +s.id.split('.')[2]};
-  var lvl=speed||plan(u,sid).total?1:!toDo(user(u)).length&&!now.some(function(s){return edge(s)===3})?3:!now.some(function(s){return s.sid===sid&&edge(s)>1})?2:1;
+  var lvl=speed||one||plan(u,sid).total?1:!toDo(user(u)).length&&!now.some(function(s){return edge(s)===3})?3:!now.some(function(s){return s.sid===sid&&edge(s)>1})?2:1;
   var o={lvl:lvl,line:pick(LINES),id:'',quote:null};
   if(lvl>1&&QUOTES.length){var n=S.settings.quoteAt||0;o.quote=QUOTES[n%QUOTES.length];S.settings.quoteAt=n+1}
   if(!speed||!now.some(function(s){return s.id.slice(-2)==='.s'})){
@@ -716,10 +726,10 @@ function viewWho(){
 function viewSubjects(){
   var u=user(V.u);if(!u)return viewWho();
   var todo=toDo(u),any=u.subjects.some(function(s){return plan(u.id,s).did});
-  var h=top(u.name,'who','',true)+'<div class="stack">'+warn()+(fun()?'<div class="hero"><button class="pal" data-act="squish" aria-label="Squish '+esc(palName(buddy(u.id)))+'">'+art(buddy(u.id))+'</button><div class="says">':'')+(todo.length?'<h2>'+(any?'Next: ':'Start with ')+esc(subjName(todo[0]))+'</h2><p class="sub">Tap the subject with the bright edge. Inside, it tells you what to do. Then come back here for the next one.</p>':'<h2>Done for today ✓</h2><p class="sub">Well done. Come back tomorrow, or tap a subject to do a little more.</p>')+(spent(u.id,'',today())>=60?'<p>You have practised for <b>'+mins(spent(u.id,'',today()))+'</b> today.</p>':'')+(fun()?'<p class="palsay" id="palsay" role="status"></p></div></div>'+bookBtn(u.id):'')+'<div class="tiles">';
+  var h=top(u.name,'who','',true)+'<div class="stack">'+warn()+(fun()?'<div class="hero"><button class="pal" data-act="squish" aria-label="Squish '+esc(palName(buddy(u.id)))+'">'+art(buddy(u.id))+'</button><div class="says">':'')+(todo.length?'<h2>'+(any?'Next: ':'Start with ')+esc(subjName(todo[0]))+'</h2><p class="sub">Tap the subject with the bright edge. Inside, it tells you what to do. Then come back here for the next one.</p>':'<h2>Done for today ✓</h2><p class="sub">Well done. Come back tomorrow, or tap a subject to do a little more.</p>')+(spent(u.id,'',today())>=60?'<p>You have practised for <b>'+mins(spent(u.id,'',today()))+'</b> today.</p>':'')+(fun()?'<p class="palsay" id="palsay" role="status"></p></div></div>'+bookBtn(u.id):'')+(V.note?'<p class="note" role="status">'+esc(V.note)+'</p>':'')+sessHome(u.id,true)+'<div class="tiles">';
   inOrder(u.subjects).forEach(function(s){var c=counts(u.id,s),pl=plan(u.id,s),on=startsOn(u.id,s),mg=s==='magpie',has=c.total>0||speedOn(u.id,s)||(mg&&!!PACKS[magFile(u.id)]);
     h+='<button class="tile'+(has?'':' soon')+(s===todo[0]?' next':'')+'" data-act="subject" data-id="'+esc(s)+'"'+(fun()?' style="--t:'+palBg(palFor(s))+'">'+art(palFor(s)):'>')+'<b>'+esc(subjName(s))+'</b><small>'+(!has?(on?'Starts '+longDay(on):'No cards yet'):pl.total?headline(pl):mg?'Found a good word? Add it here':'Done for today ✓')+(spent(u.id,s,today())?' · '+short(spent(u.id,s,today())):'')+'</small></button>'});
-  h+='</div></div>';return h}
+  h+='</div>'+sessHome(u.id,false)+'</div>';return h}
 
 function viewSubject(){
   if(V.sid==='magpie')return viewMagpie();
@@ -893,6 +903,7 @@ function viewHelp(){
     +d('What the words mean','<ul class="how"><li><b>Learn</b> is for new words and cards, and maths cards you missed. The app shows you the answer first, then asks you.</li><li><b>Review</b> is for cards you have done before, here or in Anki. Nothing is explained first. They come back just before you would forget them.</li><li><b>Speed round</b> is ten quick maths questions against the clock. It is extra.</li></ul>')
     +(fun()?d('Stickers','<p class="sub" style="margin-top:8px">You get a sticker each time you finish a session. To see them, and how much you have learned, tap <b>My stickers and progress</b> above your subjects. Tap your buddy to squish it.</p>'):'')
     +d('Adding a word to Magpie',MAGHOW)
+    +(V.from&&V.from.u&&sessIds(V.from.u).length?d('Maths and violin sessions','<p class="sub" style="margin-top:8px">A new one appears above your subjects. For maths, get the printed answer sheet first. Write your working in the space with the same number as the question, then photograph each page at the end. It tells you every step.</p>'):'')
     +d('If you are stuck','<ul class="how"><li>Don’t know the answer? Have a guess, or tap <b>I don’t know</b> if you see it. Wrong answers help the app choose what to teach you.</li><li>Need to stop? Tap <b>×</b>. Your answers are saved.</li><li>No internet? Carry on. Everything still works.</li><li>Something looks wrong? Show a parent.</li></ul>')
     +d('For parents','<p class="sub" style="margin-top:8px">Tap <b>Parent</b> on the first screen. <b>Progress</b> shows how it is going. <b>Settings</b> changes how many minutes and how many new words each subject has a day. <b>People and subjects</b> shows or hides a subject.</p>')+'</div>'}
 function viewMagpie(){
@@ -914,18 +925,14 @@ function viewMagpie(){
   if(wait)h+='<p class="sub">'+(wait===1?'1 thing you added is':wait+' things you added are')+' waiting to be made into cards. That usually takes a day.</p>';
   if(held)h+='<p class="sub">'+(held===1?'1 word has':held+' words have')+' more than one meaning. A parent is choosing the right one.</p>';
   return h+'<div class="stats"><div class="stat"><b>'+wk+' of '+WEEK_TARGET+'</b><span>added this week</span></div><div class="stat"><b>'+(p.days[today()]||0)+'</b><span>answers today</span></div><div class="stat"><b>'+c.known+'</b><span>of '+c.total+' cards known</span></div></div></div>'}
-function photoBtn(label,cam,cls){return '<label class="btn'+(cls||'')+'">'+label+'<input type="file" accept="image/*" data-photo="1"'+(cam?' capture="environment"':'')+'></label>'}
+function photoBtn(label,cam,cls,page){return '<label class="btn'+(cls||'')+'">'+label+'<input type="file" accept="image/*" data-photo="'+(page||'1')+'"'+(page?' data-page="1"':'')+(cam?' capture="environment"':'')+'></label>'}
 function viewMagAdd(){
   return top('Add words','subject')+'<div class="stack"><div class="card stack"><h2>Photograph the page</h2><p class="sub">Get close, so the words are easy to read. A list you wrote by hand works too.</p>'+photoBtn('Take a photo',true)+photoBtn('Choose a photo',false,' ghost')+'<p class="sub" id="magmsg" role="status"></p></div>'
     +'<div class="card stack"><h2>Or type it</h2><div><label for="mw">Word or phrase</label><input id="mw" type="text" maxlength="60" autocomplete="off" autocapitalize="off"></div><div><label for="mc">The sentence you found it in, if you can</label><input id="mc" type="text" maxlength="400" autocomplete="off"></div><div><label for="mg">What do you think it means?</label><input id="mg" type="text" maxlength="200" autocomplete="off"></div><div><label for="ms">Book</label><input id="ms" type="text" maxlength="80" autocomplete="off" value="'+esc(S.magBook||'')+'"></div><button class="btn" data-act="magtype">Save</button><p class="sub" id="mtmsg" role="status"></p></div></div>'}
 function openPhoto(f){
   if(!f)return;msg('magmsg','Opening the photo…');
-  var bad=function(){msg('magmsg','That photo could not be opened. Try another.')},rd=new FileReader();rd.onerror=bad;
-  rd.onload=function(){var im=new Image();im.onerror=bad;im.onload=function(){
-    var k=Math.min(1,2400/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);
-    if(!cv.width||!cv.height||V.name!=='magadd'){if(V.name==='magadd')bad();return}
-    cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);mag={u:V.u,page:cv,rings:[],cur:null,crops:null};go('magpick',{u:V.u,sid:'magpie'})};im.src=rd.result};
-  rd.readAsDataURL(f)}
+  readPhoto(f,2400,function(cv){if(V.name!=='magadd')return;mag={u:V.u,page:cv,rings:[],cur:null,crops:null};go('magpick',{u:V.u,sid:'magpie'})},
+    function(){msg('magmsg','That photo could not be opened. Try another.')})}
 function viewMagPick(){
   if(!mag)return viewMagAdd();var n=mag.rings.length;
   return top('Circle the words','magadd',n+' of '+MAX_CIRCLES)+'<div class="stack"><p class="sub">Draw round a word or phrase with your finger. For a list you wrote, draw round the whole list.</p><canvas class="page" id="page" aria-label="Your photo. Draw round each word."></canvas><p class="sub center" id="magmsg" role="status"></p><div class="row" style="justify-content:center"><button class="btn ghost" data-act="magundo"'+(n?'':' disabled')+'>Undo</button><button class="btn" data-act="magnext"'+(n?'':' disabled')+'>Next</button></div></div>'}
@@ -1000,6 +1007,227 @@ function magAct(a,id,b){
   else if(a==='magkeep'){var m=val('medit');if(m)magRule(u,id,{m:m})}
   else if(a==='magdrop'){var held=magAsks().some(function(q){return q.u===u&&q.a.id===id});if(!held&&parent.drop!==u+'/'+id){parent.drop=u+'/'+id;render();return}magRule(u,id,{drop:true})}}
 
+/* ---------- sessions ----------
+   Longer pieces of work that Claude writes when a parent asks for one. Maths: the questions are here, the working goes
+   on a printed answer sheet, and each page is photographed at the end. Violin: a practice list to tap through.
+   Files, in the private store only: sessions/<person>/<id>/ holds
+     session.json   {v, id, kind, code, title, made, minutes, need, intro, typed, open, sheet:{pages:[{n, q:[part ids]}]}, media,
+                     questions:[{n, q, img, alt, marks, parts:[{id, q, pre, post, accept, any, words, choose, mark, show, how}]}]}
+                    or, for violin, items:[{id, what, how, minutes, speed:{note, from, to, step}, bars:[first, last]}]
+     answers.json   written here once it is sent: {sent, t0, secs, q:{question: seconds}, typed:{part: {a, r, t}},
+                     pages:{n: {f: photo, t} or {skip, t}}, did:{item: {d, s, b, t}}}. r: right, form, wrong or blank
+     p<n>-<x>.jpg   one photo for each page; a retake is a new file
+     marks.json     Claude's marking: {v, t, status: marked or retake, say, retake:{n: {f, why}}, items:{part: {ans, work, note}},
+                     cards:[maths cards to bring back]}
+   SIDX[person][id] = {what the lists need, m: marks}. S.sess[person][id] is the work so far; photos wait in the card store
+   until they are sent, which only happens after she taps Send. */
+var SIDX={}, CUR=null, shotAt=null, sessSave=0, SYMS=['/',':','−','√','²',',','(',')'], PAUSE=6e5;
+function SR(u,id){var a=S.sess||(S.sess={}),b=a[u]||(a[u]={});return b[id]||(b[id]={typed:{},pages:{},did:{},q:{}})}
+function sessRec(u,id){return ((S.sess||{})[u]||{})[id]||null}
+function sessIds(u){return Object.keys(SIDX[u]||{}).filter(function(id){return !(SIDX[u][id].open>today())}).sort(function(a,b){var x=SIDX[u][a],y=SIDX[u][b];return x.made<y.made?1:x.made>y.made?-1:a<b?1:-1})}
+/* pages to photograph again: Claude could not read them, or the photo was lost before it was sent */
+function retakes(u,id){var r=sessRec(u,id),m=(SIDX[u][id]||{}).m,o=[];if(!r||!r.sent)return o;
+  Object.keys(r.pages).forEach(function(n){var p=r.pages[n],w=m&&m.retake&&m.retake[n];if(p.lost)o.push({n:n,why:'The photo did not reach us.'});else if(w&&w.f===p.f)o.push({n:n,why:w.why||'It was hard to read.'})});return o}
+function sessState(u,id){var r=sessRec(u,id),m=SIDX[u][id].m;
+  if(!r||!r.sent)return r&&r.t0?'part':'new';if(retakes(u,id).length)return 'retake';
+  return m&&m.status==='marked'&&(S.sessSeen||{})[u+'/'+id]!==m.t?'marked':'done'}
+function sessTouch(u,id){M.sess[u+'/'+id]=1;saveM();save()}
+function sessKind(x){return x.kind==='violin'?'Violin':'Maths'}
+function sessArt(x){return palFor(x.kind==='violin'?'music':'maths')}
+function sessBtn(u,id){var x=SIDX[u][id],st=sessState(u,id),r=retakes(u,id);
+  var line={'new':'About '+x.minutes+' minutes'+(x.code?' · you need answer sheet '+esc(x.code):''),part:'Started. Carry on where you left off',retake:(r.length===1?'Page '+r[0].n+' needs':r.length+' pages need')+' another photo',marked:'Your working has been read. Have a look',done:'Done ✓'}[st];
+  return '<button class="mode'+(st==='done'?'':' main')+'" data-act="sessopen" data-id="'+esc(id)+'"><span class="n">'+(fun()?art(sessArt(x),'',' style="width:48px;height:48px;margin:0 auto"'):x.kind==='violin'?'♪':'✎')+'</span><span><b>'+sessKind(x)+' session: '+esc(x.title)+'</b><small>'+line+'</small></span><span class="go">›</span></button>'}
+function sessHome(u,top){var ids=sessIds(u),now=ids.filter(function(i){return sessState(u,i)!=='done'});
+  if(top)return now.slice(-3).map(function(i){return sessBtn(u,i)}).join('');
+  return ids.length>now.length?'<button class="mode" data-act="sesslist"><span class="n">'+ids.length+'</span><span><b>My sessions</b><small>Look back at your longer maths and violin sessions.</small></span><span class="go">›</span></button>':''}
+function viewSessList(){return top('My sessions','subjects')+'<div class="stack">'+sessIds(V.u).map(function(i){return sessBtn(V.u,i)}).join('')+'</div>'}
+
+async function openSess(u,id){var j=null;try{j=await storeGet('sess-'+u+'~'+id+'.json')}catch(e){}
+  if(!j){msg('sessmsg','');V.note='That session has not finished downloading. Connect to the internet and try again.';render();return}
+  CUR={u:u,id:id,s:j};var st=sessState(u,id);
+  go(j.kind==='violin'&&st!=='new'&&st!=='done'?'sessvio':st==='done'||st==='marked'||st==='retake'?'sessres':'sess',{u:u})}
+function parts(){return [].concat.apply([],CUR.s.questions.map(function(q){return q.parts}))}
+function pageOf(id){var ps=CUR.s.sheet.pages;for(var i=0;i<ps.length;i++)if(ps[i].q.indexOf(id)>=0)return ps[i].n;return ps[0].n}
+function typing(p){return p.mark!==false&&CUR.s.typed!==false&&!S.settings.noTyping}
+function rec(){return SR(CUR.u,CUR.id)}
+/* time on the work, paper included: a gap counts up to PAUSE, even with the screen asleep */
+function sessClock(){if(!CUR||!/^sess(q|end|pic|vio)$/.test(V.name))return;var r=rec(),t=Date.now();if(r.sent)return;
+  var d=Math.max(0,Math.min(t-(CUR.last||t),PAUSE))/1000;CUR.last=t;r.secs=(r.secs||0)+d;if(V.name==='sessq'){var n=CUR.s.questions[r.i||0].n;r.q[n]=(r.q[n]||0)+d}}
+function keepSess(){clearTimeout(sessSave);sessSave=0;save()}
+document.addEventListener('pointerdown',sessClock,true);
+window.addEventListener('pagehide',function(){if(sessSave)keepSess()});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&sessSave)keepSess()});
+
+/* typed answers: layout never matters, the value and the form asked for do */
+function sform(s,any){s=String(s).normalize('NFC').toLowerCase().replace(/[−–—]/g,'-').replace(/²/g,'^2').replace(/³/g,'^3').replace(/[£%°]/g,'').replace(/[×*]/g,'x').trim();
+  if(!any)s=s.replace(/(\d),(?=\d{3}(\D|$))/g,'$1');
+  return s.replace(/(\d)\s+(\d+\s*\/\s*\d)/g,'$1&$2').replace(/\s+/g,'').replace(/\.$/,'')}
+function sval(s){var m;if(/^-?(\d+\.?\d*|\.\d+)$/.test(s))return parseFloat(s);
+  if((m=s.match(/^(-?)(?:(\d+)&)?(\d+)\/(\d+)$/))&&+m[4])return (m[1]?-1:1)*((+m[2]||0)+m[3]/m[4]);return null}
+function checkPart(p,given){
+  if(!String(given||'').trim())return 'blank';
+  if(p.choose)return p.accept.indexOf(String(given).trim().toUpperCase())>=0?'right':'wrong';
+  if(p.words){var w=tidy(given);return p.accept.some(function(a){return tidy(a)===w})?'right':'wrong'}
+  var strip=function(s){[p.post,p.post&&p.post.replace(/²/g,'2').replace(/³/g,'3'),p.pre].forEach(function(x,i){x=x?sform(x):'';if(!x)return;if(i<2&&s.length>x.length&&s.slice(-x.length)===x)s=s.slice(0,-x.length);else if(i===2&&s.indexOf(x)===0)s=s.slice(x.length)});return s};
+  var list=function(s){return p.any?sform(s,true).split(/,|and/).filter(Boolean).map(strip):[strip(sform(s))]};
+  var same=function(a,b,loose){if(a===b)return true;var x=sval(a),y=sval(b);if(x===null||y===null)return false;return Math.abs(x-y)<1e-9&&(loose||(a.indexOf('/')<0&&b.indexOf('/')<0))};
+  var hit=function(loose){return p.accept.some(function(a){var x=list(a),y=list(given);if(x.length!==y.length)return false;
+    return y.every(function(v){for(var i=0;i<x.length;i++)if(same(x[i],v,loose)){x.splice(i,1);return true}return false})})};
+  return hit(false)?'right':hit(true)?'form':'wrong'}
+
+function viewSess(){
+  if(!CUR)return viewSubjects();var s=CUR.s,r=sessRec(CUR.u,CUR.id),vio=s.kind==='violin',n=vio?0:s.sheet.pages.length,li=function(x){return '<li>'+x+'</li>'};
+  var need=s.need||(vio?[]:['Answer sheet '+s.code+' ('+many(n,'page')+')','Pencil and rubber']);
+  return top(sessKind(s)+' session','subjects','About '+s.minutes+' minutes')+'<div class="stack"><div class="card today stack">'+(fun()?art(sessArt(s)):'')+'<h2>'+esc(s.title)+'</h2>'+(s.intro?'<p>'+esc(s.intro)+'</p>':'')
+    +(need.length?'<div><h3>You need</h3><ul class="how">'+need.map(function(x){return li(esc(x))}).join('')+'</ul></div>':'')+'</div>'
+    +'<div class="card"><h2>What to do</h2><ol class="how">'+(vio?li('Play each thing on the list.')+li('Tap what you did, the fastest speed that stayed steady, and the hardest bar.')+li('Tap <b>Finish</b> at the end.')
+      :li('Read each question here.')+li('Write your working on the sheet, in the space with <b>the same number</b>. Show every step.')+li('Write the answer in its box'+(s.typed!==false&&!S.settings.noTyping?', and type it here too':'')+'.')+li('At the end, take a photo of each page. Only the page, please: no faces and no names.'))+'</ol></div>'
+    +'<button class="btn" data-act="sessgo">'+(r&&r.t0?'Carry on':'Start')+'</button><p class="sub center">You can stop and come back. Your answers are kept.</p></div>'}
+function viewSessQ(){
+  if(!CUR)return viewSubjects();var s=CUR.s,r=rec(),i=Math.min(r.i||0,s.questions.length-1),q=s.questions[i],last=i===s.questions.length-1,pct=Math.round(100*i/s.questions.length),any=q.parts.some(typing);
+  var h='<div class="top"><button class="back" data-act="sessstop" aria-label="Stop">×</button><div class="bar"><i style="width:'+pct+'%"></i>'+(fun()?art(buddy(CUR.u),'',' style="left:'+pct+'%"'):'')+'</div><span class="chip">'+(i+1)+' of '+s.questions.length+'</span></div><div class="stack"><div class="card stack"><p class="tag" style="margin:0">Question '+esc(q.n)+(q.marks?' · '+many(q.marks,'mark'):'')+'</p>'
+    +'<div class="q long">'+q.q+'</div>'+(q.img&&s.media&&s.media[q.img]?'<img class="fig" alt="'+esc(q.alt||'Diagram')+'" src="'+esc(s.media[q.img])+'">':'');
+  q.parts.forEach(function(p){var t=r.typed[p.id];
+    h+='<div class="part">'+(p.q?'<div class="q long"><b>'+esc(p.id)+'</b>&ensp;'+p.q+'</div>':'')+'<p class="where">✎ Work it out on <b>page '+pageOf(p.id)+'</b>, space <b>'+esc(p.id)+'</b></p>'
+      +(typing(p)&&p.choose?'<div class="pickl" role="group" aria-label="Your answer to '+esc(p.id)+'">'+p.choose.split('').map(function(x){var on=t&&t.a===x;return '<button class="btn'+(on?'':' ghost')+'" data-act="sesspick" data-id="'+esc(p.id)+'" data-n="'+x+'" aria-pressed="'+!!on+'">'+x+'</button>'}).join('')+'</div>':typing(p)?'<label for="s-'+esc(p.id)+'">Your answer'+(q.parts.length>1?' to '+esc(p.id):'')+'</label><div class="sline">'+(p.pre?'<span>'+esc(p.pre)+'</span>':'')+'<input class="sa" id="s-'+esc(p.id)+'" data-part="'+esc(p.id)+'" type="text" maxlength="80"'+(p.words?'':' inputmode="decimal"')+' autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" value="'+esc(t?t.a:'')+'">'+(p.post?'<span>'+esc(p.post)+'</span>':'')+'</div>':'')+'</div>'});
+  h+=(any&&q.parts.some(function(p){return typing(p)&&!p.words&&!p.choose})?'<div class="accents" style="margin-top:0">'+SYMS.map(function(x){return '<button data-sym="'+x+'">'+x+'</button>'}).join('')+'</div>':'')+'</div>';
+  return h+'<div class="typego" style="margin-top:0"><button class="btn ghost" data-act="sessprev"'+(i?'':' disabled')+'>Back</button><button class="btn" data-act="sessnext">'+(last?'I have finished':'Next question')+'</button></div><div class="qnav" role="group" aria-label="Go to a question">'
+    +s.questions.map(function(x,k){var got=x.parts.filter(typing),full=got.length&&got.every(function(p){return r.typed[p.id]&&r.typed[p.id].a});return '<button data-act="sessjump" data-id="'+k+'" aria-label="Question '+esc(x.n)+(full?', answered':'')+'"'+(k===i?' aria-current="true"':'')+(full?' class="full"':'')+'>'+esc(x.n)+'</button>'}).join('')+'</div>'+(last?'':'<button class="btn ghost sm" style="align-self:center" data-act="sessend">Stop here and send what I have done</button>')+'</div>'}
+function viewSessEnd(){
+  if(!CUR)return viewSubjects();var s=CUR.s,r=rec(),gaps=parts().filter(function(p){return typing(p)&&!(r.typed[p.id]&&r.typed[p.id].a)}),left=s.sheet.pages.filter(function(p){return !r.pages[p.n]}).length;
+  return top('Photograph your working',r.sent?'sessres':'sessback')+'<div class="stack">'+(gaps.length&&!r.sent?'<p class="note">No answer typed for '+gaps.map(function(p){return esc(p.id)}).join(', ')+'. That is fine if you could not do '+(gaps.length===1?'it':'them')+'.</p>':'')
+    +'<div class="card"><h2>One photo for each page</h2><ol class="how"><li>Put the page flat, somewhere bright.</li><li>Hold the iPad straight above it. Get all four corners in.</li><li>Only the page: no faces and no names.</li></ol></div>'
+    +s.sheet.pages.map(function(p){var g=r.pages[p.n],on=g&&!g.skip;return '<div class="card pgrow"><div class="grow"><h3>Page '+p.n+'</h3><p class="sub">'+(on?'Photo taken ✓':g?'Not used':'Questions '+p.q.map(esc).join(', '))+'</p></div>'+photoBtn(on?'Take it again':'Take a photo',true,(on||g?' ghost':'')+' sm',p.n)+(on||g?'':'<button class="btn ghost sm" data-act="sessskip" data-id="'+p.n+'">I did not use it</button>')+'</div>'}).join('')
+    +'<p class="sub center" id="sessmsg" role="status"></p><button class="btn" data-act="sesssend"'+(left?' disabled':'')+'>'+(left?many(left,'page')+' to go':'Send')+'</button></div>'}
+function viewSessPic(){
+  if(!shotAt||!CUR)return viewSubjects();
+  return top('Page '+shotAt.n,'sessunshot')+'<div class="stack">'+(shotAt.warn?'<p class="note" role="status">'+esc(shotAt.warn)+'</p>':'')+'<div class="card stack"><h2>Can you read it all?</h2><p class="sub">Check for <b>'+esc(CUR.s.code)+' · page '+shotAt.n+'</b> at the top, and that no edge is cut off.</p><img class="shot" alt="Your photo of page '+shotAt.n+'" src="'+shotAt.jpg+'"></div><button class="btn'+(shotAt.warn?' ghost':'')+'" data-act="sesskeep">Yes, use this one</button>'+photoBtn('Take it again',true,shotAt.warn?'':' ghost',shotAt.n)+'<p class="sub center" id="sessmsg" role="status"></p></div>'}
+/* blur and darkness, measured on a small grey copy. It only warns: she decides. */
+function photoWarn(cv){
+  var k=800/Math.max(cv.width,cv.height),w=Math.round(cv.width*k),h=Math.round(cv.height*k),c=document.createElement('canvas');c.width=w;c.height=h;var x=c.getContext('2d',{willReadFrequently:true});x.drawImage(cv,0,0,w,h);
+  var d=x.getImageData(0,0,w,h).data,g=new Float32Array(w*h),sum=0,i,n=0,peak=[];for(i=0;i<g.length;i++){g[i]=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;sum+=g[i]}
+  for(var y=1;y<h-1;y++)for(var z=1;z<w-1;z++){i=y*w+z;peak.push(Math.abs(4*g[i]-g[i-1]-g[i+1]-g[i-w]-g[i+w]))}
+  /* the sharpest hundredth of the page: a clear pencil line scores high however empty the page is */
+  peak.sort(function(a,b){return b-a});n=peak[Math.floor(peak.length/100)];var mean=sum/g.length;cv._score=[Math.round(mean),Math.round(n)];
+  return mean<75?'This looks dark. Try nearer a window or a lamp.':n<SHARP?'This looks blurry. Hold still, and tap the page on the screen before you take it.':''}
+var SHARP=22;
+function readPhoto(f,max,ok,bad){var rd=new FileReader();rd.onerror=bad;
+  rd.onload=function(){var im=new Image();im.onerror=bad;im.onload=function(){
+    var k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);
+    if(!cv.width||!cv.height){bad();return}cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);ok(cv)};im.src=rd.result};
+  rd.readAsDataURL(f)}
+function takeShot(f,n){
+  if(!f||!CUR)return;msg('sessmsg','Opening the photo…');var c=CUR;
+  readPhoto(f,2000,function(cv){if(CUR!==c||!/^sess(end|pic|res)$/.test(V.name))return;var j=cv.toDataURL('image/jpeg',.75);if(j.length>12e5)j=cv.toDataURL('image/jpeg',.55);
+    shotAt={n:n,jpg:j,warn:photoWarn(cv),score:cv._score};go('sesspic',{u:CUR.u})},function(){msg('sessmsg','That photo could not be opened. Try another.')})}
+function photoName(u,id,f){return 'shot-'+u+'~'+id+'~'+f}
+var keeping=false;
+async function keepShot(){
+  if(keeping||!shotAt)return;keeping=true;var r=rec(),n=shotAt.n,old=r.pages[n],f='p'+n+'-'+Date.now().toString(36)+'.jpg',name=photoName(CUR.u,CUR.id,f);
+  try{await storePut(name,{jpg:shotAt.jpg});if(!await storeGet(name))throw 0}catch(e){keeping=false;msg('sessmsg','This iPad could not save the photo. Show a parent.');return}
+  keeping=false;if(old&&old.w&&old.f)cropDrop(photoName(CUR.u,CUR.id,old.f));
+  r.pages[n]={f:f,w:1,t:Date.now()};shotAt=null;
+  if(r.sent){sessTouch(CUR.u,CUR.id);go('sessres',{u:CUR.u});syncSoon()}else{save();go('sessend',{u:CUR.u})}}
+function sendSess(){var r=rec(),c=CUR;if(r.sent)return;sessClock();
+  if(c.s.kind!=='violin')parts().forEach(function(p){if(typing(p)){var t=r.typed[p.id]||(r.typed[p.id]={a:'',t:Date.now()});t.r=checkPart(p,t.a)}});
+  r.secs=Math.round(r.secs||0);Object.keys(r.q).forEach(function(k){r.q[k]=Math.round(r.q[k])});r.sent=Date.now();
+  c.fun=celebrate(c.u,c.s.kind==='violin'?'music':'maths',false,true);sessTouch(c.u,c.id);go('sessres',{u:c.u});if(c.fun)confetti(2);syncSoon()}
+
+function viewSessRes(){
+  if(!CUR)return viewSubjects();var s=CUR.s,u=CUR.u,id=CUR.id,r=rec(),m=(SIDX[u]&&SIDX[u][id]||{}).m,again=retakes(u,id),vio=s.kind==='violin',marked=m&&m.status==='marked',it=m&&m.items||{};
+  if(marked&&(S.sessSeen||{})[u+'/'+id]!==m.t){(S.sessSeen||(S.sessSeen={}))[u+'/'+id]=m.t;save()}
+  var h=top(s.title,'subjects')+'<div class="stack">';
+  again.forEach(function(a){h+='<div class="card stack today"><h2>Page '+esc(a.n)+' needs another photo</h2><p>'+esc(a.why)+'</p>'+photoBtn('Take page '+esc(a.n)+' again',true,'',a.n)+'</div>'});if(again.length)h+='<p class="sub center" id="sessmsg" role="status"></p>';
+  if(vio){h+=prizeHTML(fun()&&CUR.fun,'music','<div class="big">'+Object.keys(r.did).filter(function(k){return r.did[k].d}).length+'<span style="font-size:28px"> / '+s.items.length+'</span></div><p class="sub">things practised</p>')}
+  else{
+    /* Claude's mark wins where there is one, as with answers only written on the sheet */
+    var res=function(p){var x=it[p.id]&&it[p.id].ans;return x&&x!=='unread'?x:typing(p)||r.typed[p.id]?(r.typed[p.id]||{}).r||'':''},all=parts(),n=all.filter(res),ok=n.filter(function(p){return res(p)==='right'}).length;
+    h+=prizeHTML(fun()&&CUR.fun,'maths',n.length?'<div class="big">'+ok+'<span style="font-size:28px"> / '+n.length+'</span></div><p class="sub">answers right</p>':'<h2>Sent</h2>');
+    h+='<p class="note" role="status">'+(M.sess[u+'/'+id]?'Saved on this iPad. Your photos send by themselves when there is internet.':'Your photos have been sent ✓')+(marked?'':again.length?'':' Your working will be read later. Look here again tomorrow.')+'</p>';
+    if(marked&&m.say)h+='<div class="card"><h2>About your working</h2><p style="margin-top:8px">'+esc(m.say)+'</p></div>';
+    h+='<h2>Your answers</h2>'+all.map(function(p){var v=res(p),t=r.typed[p.id],k=it[p.id]||{};
+      return '<div class="fb '+(v==='right'?'ok':v?'no':'')+'" style="margin:0'+(v?'':';border:2px solid var(--line)')+'"><h3>'+esc(p.id)+' · '+({right:'Correct',form:'Nearly',wrong:'Not quite',blank:'No answer'}[v]||'Being read from your sheet')+'</h3>'+(t&&t.a?'<div>Your answer: <b>'+esc(t.a)+'</b></div>':'')+(v==='form'?'<div>That is the right value. It needed to be in a different form.</div>':'')+(v!=='right'&&p.show?'<div>The answer is</div><div class="ans">'+p.show+'</div>':'')+(k.note?'<p class="found" style="margin-top:8px">'+esc(k.note)+'</p>':'')+(p.how?'<details'+(v==='right'||!v?'':' open')+'><summary>How to do it</summary><div>'+p.how+'</div></details>':'')+'</div>'}).join('')}
+  return h+'<p class="sub center">This took '+mins(r.secs||0)+'.</p><button class="btn" data-act="subjects">Done</button></div>'}
+
+function viewSessVio(){
+  if(!CUR)return viewSubjects();var s=CUR.s,r=rec(),n=s.items.filter(function(x){return (r.did[x.id]||{}).d}).length;
+  return top(s.title,'sessstop',n+' of '+s.items.length)+'<div class="stack">'+s.items.map(function(x){var g=r.did[x.id]||{},id=esc(x.id),sp='';
+    if(x.speed)for(var v=x.speed.from;v<=x.speed.to;v+=x.speed.step||4)sp+='<button class="btn sm'+(g.s===v?'':' ghost')+'" data-act="viospeed" data-id="'+id+'" data-n="'+v+'" aria-pressed="'+(g.s===v)+'">'+v+'</button>';
+    return '<div class="card stack'+(g.d?' did':'')+'"><div class="row"><div class="grow"><h2>'+esc(x.what)+'</h2><p class="sub">'+[x.minutes?many(x.minutes,'minute'):'',esc(x.how||'')].filter(Boolean).join(' · ')+'</p></div><button class="btn sm'+(g.d?'':' ghost')+'" data-act="viodid" data-id="'+id+'" aria-pressed="'+!!g.d+'">'+(g.d?'Did it ✓':'Did it')+'</button></div>'
+      +(g.d&&sp?'<div><label>Fastest speed that stayed steady ('+esc(x.speed.note||'♩')+' =)</label><div class="row">'+sp+'</div></div>':'')
+      +(g.d&&x.bars?'<div><label for="b-'+id+'">Hardest bar ('+x.bars[0]+' to '+x.bars[1]+')</label><input class="sa" id="b-'+id+'" data-bar="'+id+'" type="text" inputmode="numeric" maxlength="12" autocomplete="off" style="max-width:160px" value="'+esc(g.b||'')+'"></div>':'')+'</div>'}).join('')
+    +'<button class="btn" data-act="sesssend"'+(n?'':' disabled')+'>Finish</button></div>'}
+
+function sessAct(a,id,b){
+  var r=CUR&&rec();
+  if(a==='sessopen')openSess(V.u,id)
+  else if(a==='sesslist')go('sesslist',{u:V.u})
+  else if(a==='sessgo'){if(!r.t0)r.t0=Date.now();CUR.last=Date.now();save();go(CUR.s.kind==='violin'?'sessvio':'sessq',{u:CUR.u})}
+  else if(a==='sessstop'){keepSess();go('subjects',{u:CUR.u})}
+  else if(a==='sessback')go('sessq',{u:CUR.u})
+  else if(a==='sessres')go('sessres',{u:CUR.u})
+  else if(a==='sessend'){keepSess();go('sessend',{u:CUR.u})}
+  else if(a==='sessprev'||a==='sessnext'||a==='sessjump'){var n=a==='sessjump'?+id:(r.i||0)+(a==='sessnext'?1:-1);
+    if(n>=CUR.s.questions.length){keepSess();go('sessend',{u:CUR.u});return}r.i=Math.max(0,n);keepSess();go('sessq',{u:CUR.u})}
+  else if(a==='sesspick'){var pa=(r.typed[id]||{}).a===b.dataset.n?'':b.dataset.n;r.typed[id]={a:pa,t:Date.now()};save();render()}
+  else if(a==='sessskip'){r.pages[id]={skip:1,t:Date.now()};save();render()}
+  else if(a==='sessunshot'){shotAt=null;go(r.sent?'sessres':'sessend',{u:CUR.u})}
+  else if(a==='sesskeep')keepShot()
+  else if(a==='sesssend')sendSess()
+  else if(a==='viodid'||a==='viospeed'){var g=r.did[id]||(r.did[id]={});if(a==='viodid')g.d=g.d?0:1;else g.s=+b.dataset.n;g.t=Date.now();save();render()}}
+function sessInput(el){
+  var r=rec();if(r.sent)return;if(el.dataset.part)r.typed[el.dataset.part]={a:el.value.trim(),t:Date.now()};else{var g=r.did[el.dataset.bar]||(r.did[el.dataset.bar]={});g.b=el.value.trim();g.t=Date.now()}
+  clearTimeout(sessSave);sessSave=setTimeout(keepSess,500)}
+var symBox=null;
+app.addEventListener('focusin',function(e){if(e.target.classList.contains('sa'))symBox=e.target});
+function sym(x){var b=symBox&&document.contains(symBox)?symBox:app.querySelector('.sa');if(!b)return;b.setRangeText(x,b.selectionStart,b.selectionEnd,'end');b.focus();sessInput(b)}
+function parentSess(u){var ids=sessIds(u);if(!ids.length)return '';
+  return '<h2>Sessions</h2><div class="scroll"><table><thead><tr><th>Session</th><th>Sent</th><th class="num">Right</th><th class="num">Time</th></tr></thead><tbody>'+ids.slice(0,12).map(function(i){var x=SIDX[u][i],r=sessRec(u,i)||{typed:{}},it=x.m&&x.m.items||{},all={};Object.keys(r.typed).forEach(function(k){if(r.typed[k].r)all[k]=r.typed[k].r});Object.keys(it).forEach(function(k){if(it[k].ans&&it[k].ans!=='unread')all[k]=it[k].ans});var ks=Object.keys(all);
+    return '<tr><td>'+esc(x.title)+'</td><td>'+(r.sent?ago(r.sent):r.t0?'Started':'Not started')+'</td><td class="num">'+(r.sent&&ks.length?ks.filter(function(k){return all[k]==='right'}).length+' of '+ks.length:'')+'</td><td class="num">'+(r.sent?short(r.secs||0):'')+'</td></tr>'}).join('')+'</tbody></table></div>'}
+
+/* ---------- sessions: sync ---------- */
+function mergeSess(a,b){a=a||{};b=b||{};var o={typed:{},pages:{},did:{},q:{}};
+  ['typed','pages','did'].forEach(function(k){[a,b].forEach(function(x){var f=x[k]||{};Object.keys(f).forEach(function(i){var n=f[i],c=o[k][i];if(!c||(n.t||0)>(c.t||0)||((n.t||0)===(c.t||0)&&canon(n)>canon(c)))o[k][i]=n})})});
+  [a,b].forEach(function(x){Object.keys(x.q||{}).forEach(function(i){o.q[i]=Math.max(o.q[i]||0,x.q[i])})});
+  o.secs=Math.max(a.secs||0,b.secs||0);o.i=Math.max(a.i||0,b.i||0);
+  ['t0','sent'].forEach(function(k){var v=[a[k],b[k]].filter(Boolean);if(v.length)o[k]=Math.min.apply(0,v)});return o}
+/* one damaged session must not stop the cards or the others */
+async function pullSess(t,feed){
+  var n=0,seen={};
+  for(var path in t){var x=path.match(/^sessions\/([^\/]+)\/([a-z0-9]+)\/(session|marks)\.json$/);if(!x||!feed.people[x[1]])continue;
+    var u=x[1],id=x[2],at=SIDX[u]||(SIDX[u]={}),mk=x[3]==='marks';if(!mk)seen[u+'/'+id]=1;
+    if(at[id]&&(!mk||at[id].m)&&M.shas[path]===t[path])continue;
+    if(mk&&!t['sessions/'+u+'/'+id+'/session.json'])continue;
+    var j=null;try{j=await blob(t[path])}catch(e){if(e.status!==0||!navigator.onLine)throw e}
+    if(!j||j.v!==1)continue;
+    if(mk){if(!at[id])continue;at[id].m=j;bringBack(u,id,j)}
+    else{if(!(j.kind==='violin'?Array.isArray(j.items):Array.isArray(j.questions)&&j.sheet))continue;
+      await storePut('sess-'+u+'~'+id+'.json',j);at[id]={title:j.title,kind:j.kind,code:j.code||'',minutes:j.minutes,made:j.made||'',open:j.open||'',m:at[id]&&at[id].m}}
+    M.shas[path]=t[path];n++}
+  Object.keys(SIDX).forEach(function(u){Object.keys(SIDX[u]).forEach(function(id){if(!seen[u+'/'+id]){delete SIDX[u][id];n++}})});
+  if(n)await storePut('sessions.json',SIDX)}
+/* cards behind a mistake come back for Review today, once for each marking */
+function bringBack(u,id,m){var k=u+'/'+id,d=S.sessBack||(S.sessBack={});if(m.status!=='marked'||!user(u)||d[k]===m.t)return;d[k]=m.t;
+  var st=P(u,'maths').cards,n=0;(m.cards||[]).forEach(function(c){var x=st[c];if(x&&x.s==='R'&&x.due>today()){x.due=today();x.t=Date.now();n++}});if(n)addPending();save()}
+async function pushSess(u,t){
+  var ids=Object.keys(SIDX[u]||{});
+  for(var i=0;i<ids.length;i++){var id=ids[i],k=u+'/'+id,dir='sessions/'+u+'/'+id+'/',path=dir+'answers.json',done=false;
+    for(var tries=0;tries<4&&!done;tries++){
+      var sha=t[path],r=sessRec(u,id);if(M.sess[k]&&(!r||!r.sent)){delete M.sess[k];saveM()}
+      if(!M.sess[k]&&(!sha||sha===M.shas[path])){done=true;break}
+      if(M.sess[k])for(var n in r.pages){var p=r.pages[n];if(!p.w)continue;var name=photoName(u,id,p.f),c=await storeGet(name);
+        if(c){if(!t[dir+p.f])try{await put(dir+p.f,'','',c.jpg.split(',')[1])}catch(e){if(e.status!==422||!(await tree())[dir+p.f])throw e}await cropDrop(name);delete p.w}
+        else if(r.pages[n]===p)r.pages[n]=t[dir+p.f]?{f:p.f,t:p.t}:{lost:1,t:Date.now()};
+        save()}
+      var remote=sha?await blob(sha):null;if(!user(u))return;
+      r=SR(u,id);if(Object.keys(r.pages).some(function(n){return r.pages[n].w})){t=await tree();continue} /* a photo was taken meanwhile */
+      var was=M.sess[k];delete M.sess[k];var o=S.sess[u][id]=remote?mergeSess(remote,r):r;save();
+      var text=canon({v:1,id:id,person:u,t0:o.t0,sent:o.sent,secs:o.secs,q:o.q,typed:o.typed,pages:o.pages,did:o.did});
+      if(!was||(remote&&text===canon(remote))){M.shas[path]=sha;done=true;break}
+      try{var w=await put(path,text,sha);M.shas[path]=w.content.sha;done=true}
+      catch(e){M.sess[k]=1;if(e.status!==409&&e.status!==422)throw e;t=await tree()}}
+    if(!done)throw SyncError('Another device was syncing at the same time. The app will try again by itself.',0)}}
+
 /* ---------- parent ---------- */
 function viewParent(){
   var h=top('Parent','who');
@@ -1021,6 +1249,7 @@ function parentProgress(){
   var ts=inOrder(all).filter(function(x){return ds.some(function(d){return spent(u.id,x,d)})});
   h+='<h2>Time spent, last 7 days</h2>'+(ds.length?'<div class="scroll"><table><thead><tr><th>Day</th>'+ts.map(function(x){return '<th class="num">'+esc(subjName(x))+'</th>'}).join('')+'<th class="num">Total</th></tr></thead><tbody>'+ds.map(function(d){return '<tr><td>'+longDay(d)+'</td>'+ts.map(function(x){return '<td class="num">'+short(spent(u.id,x,d))+'</td>'}).join('')+'<td class="num"><b>'+short(spent(u.id,'',d))+'</b></td></tr>'}).join('')+'</tbody></table></div><p class="sub">Practice sessions only. Time with the app closed or left idle is not counted.</p>':'<p class="sub">No timed sessions yet.</p>');
   var sk0=allStickers(u.id);if(sk0.length){drawSheet();h+='<h2>Stickers: '+sk0.length+'</h2>'+stickerGrid(sk0,true)}
+  h+=parentSess(u.id);
   u.subjects.forEach(function(sid){var c=counts(u.id,sid),p=P(u.id,sid),n=0,ok=0,miss={},slow=[],byId={};cardsFor(u.id,sid).forEach(function(k){byId[k.id]=k});
     p.log.forEach(function(l){if(l[0]>=wk){n++;ok+=l[2];if(!l[2])miss[l[1]]=(miss[l[1]]||0)+1}});
     var days=0;for(var i=0;i<7;i++)if(p.days[addDays(today(),-i)])days++;
@@ -1048,7 +1277,7 @@ function parentSettings(){
   var day=S.users.map(function(u){return inOrder(u.subjects).filter(function(sid){return cardsFor(u.id,sid).length}).map(function(sid){var k=u.id+'/'+sid,pl=plan(u.id,sid);
     return '<h3>'+esc((S.users.length>1?u.name+': ':'')+subjName(sid))+'</h3>'+pickd('mins',k,'Minutes',[5,10,15,20,30,-1],(s.mins||{})[k]||0,(CATALOGUE[sid]||{}).mins||'no limit')+pickd('most',k,pl.cold?'Most cards to check that have not been tried here':pl.words?'Most new words':'Most new cards',[1,2,3,4,5,8,10,15,20,30,40],(s.most||{})[k]||0,suggested(u.id,sid))}).join('')}).join('');
   var look='<div class="card stack"><h2>Look</h2><p class="sub">Squishy friends adds characters, confetti and stickers once a profile is open. Plain is the simple look. Stickers are kept either way.</p>'+S.users.map(function(u){return '<div class="row" role="group" aria-label="Look for '+esc(u.name)+'"><span class="grow">'+esc(u.name)+'</span>'+LOOKS.map(function(l){var on=lookOf(u.id)===l[0];return '<button class="btn sm'+(on?'':' ghost')+'" data-act="look" data-u="'+esc(u.id)+'" data-id="'+l[0]+'" aria-pressed="'+on+'">'+l[1]+'</button>'}).join('')+'</div>'}).join('')+'</div>';
-  return look+(day?'<div class="card stack"><h2>Each day</h2><p class="sub">Reviews come first, then new words if there is time. Reviews that do not fit wait until tomorrow.</p>'+day+'</div>':'')+'<div class="card stack"><div><label for="learnSize">New cards in one Learn set</label>'+sel('learnSize',s.learnSize,[3,5,8,10])+'</div><div><label for="reviewCap">Most cards in one Review</label>'+sel('reviewCap',s.reviewCap,[15,20,30,40,60])+'</div><div><label for="checkSize">Cards in one Review of cards not tried here yet</label>'+sel('checkSize',s.checkSize,[10,20,30])+'</div><div class="row"><button class="btn sm'+(s.seenBefore?'':' ghost')+'" data-act="seen" aria-pressed="'+s.seenBefore+'">'+(s.seenBefore?'Ask first is on':'Ask first is off')+'</button><span class="sub grow">On: maths cards not yet tried here are asked in Review, and only the ones missed go to Learn. Right for cards already met in Anki. Off: every new card is taught first, as English and French always are.</span></div></div><div class="card stack"><h3>Change the PIN</h3><div><label for="pin1">New PIN</label><input id="pin1" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div><button class="btn sm" data-act="setpin">Save PIN</button><p class="sub" id="pinmsg"></p></div>'+credits()+'<p class="sub">Version '+VERSION+'</p>'}
+  return look+(day?'<div class="card stack"><h2>Each day</h2><p class="sub">Reviews come first, then new words if there is time. Reviews that do not fit wait until tomorrow.</p>'+day+'</div>':'')+'<div class="card stack"><div><label for="learnSize">New cards in one Learn set</label>'+sel('learnSize',s.learnSize,[3,5,8,10])+'</div><div><label for="reviewCap">Most cards in one Review</label>'+sel('reviewCap',s.reviewCap,[15,20,30,40,60])+'</div><div><label for="checkSize">Cards in one Review of cards not tried here yet</label>'+sel('checkSize',s.checkSize,[10,20,30])+'</div><div class="row"><button class="btn sm'+(s.seenBefore?'':' ghost')+'" data-act="seen" aria-pressed="'+s.seenBefore+'">'+(s.seenBefore?'Ask first is on':'Ask first is off')+'</button><span class="sub grow">On: maths cards not yet tried here are asked in Review, and only the ones missed go to Learn. Right for cards already met in Anki. Off: every new card is taught first, as English and French always are.</span></div><div class="row"><button class="btn sm'+(s.noTyping?' ghost':'')+'" data-act="notype" aria-pressed="'+!s.noTyping+'">'+(s.noTyping?'Typed answers are off':'Typed answers are on')+'</button><span class="sub grow">For maths sessions. On: each answer is typed as well as written, and marked straight away. Off: everything is marked from the photos.</span></div></div><div class="card stack"><h3>Change the PIN</h3><div><label for="pin1">New PIN</label><input id="pin1" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div><button class="btn sm" data-act="setpin">Save PIN</button><p class="sub" id="pinmsg"></p></div>'+credits()+'<p class="sub">Version '+VERSION+'</p>'}
 var LICENCE={'by':['CC BY 2.0','https://creativecommons.org/licenses/by/2.0/'],'by-sa':['CC BY-SA 2.0','https://creativecommons.org/licenses/by-sa/2.0/'],'apache-2.0':['Apache 2.0','https://www.apache.org/licenses/LICENSE-2.0'],'cc0':['CC0','https://creativecommons.org/publicdomain/zero/1.0/']};
 function credits(){var all=[];Object.keys(PACKS).forEach(function(f){all=all.concat(PACKS[f].credits||[])});if(!all.length)return '';
   return '<h3>Picture credits</h3><p class="sub">Made smaller to fit. Every other picture was drawn for these cards.</p><div class="list">'+all.map(function(x){var l=LICENCE[x.license]||[x.license,''];
@@ -1065,13 +1294,14 @@ function parentBackup(){
      magpie/<person>/words.json                  the cards made from a person's own words, read only here
      magpie/<person>/collected.json              what they collected, their sentences and a parent's choices, merged
      magpie/<person>/photos/<item>.jpg           a crop round each circled word; removed once its card is made
+     sessions/<person>/<id>/                     longer pieces of work: see Sessions
    The key and these details stay on this device and are left out of backups. */
 var MKEY='studyapp.sync', API='https://api.github.com/repos/';
 function loadM(){var o=null;try{o=JSON.parse(localStorage.getItem(MKEY))}catch(e){}
-  o=o||{};return {on:!!o.on,repo:o.repo||'',key:o.key||'',branch:o.branch||'main',device:o.device||Math.random().toString(36).slice(2,10),shas:o.shas||{},pending:o.pending||0,mag:o.mag||{},last:o.last||0,since:o.since||0,err:o.err||''}}
+  o=o||{};return {on:!!o.on,repo:o.repo||'',key:o.key||'',branch:o.branch||'main',device:o.device||Math.random().toString(36).slice(2,10),shas:o.shas||{},pending:o.pending||0,mag:o.mag||{},sess:o.sess||{},last:o.last||0,since:o.since||0,err:o.err||''}}
 function saveM(){try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){memoryOnly=true}}
 var M=loadM(), syncing=null, syncAgain=false;
-function owed(){return M.pending||Object.keys(M.mag).length} /* mag: whose own words have changed since they were sent */
+function owed(){return M.pending||Object.keys(M.mag).length||Object.keys(M.sess).length} /* mag, sess: own words and sessions changed since they were sent */
 function addPending(){M.pending++;saveM()}
 function recheck(id){Object.keys(M.shas).forEach(function(k){if(id?k==='results/'+id+'.json':k.indexOf('results/')===0)delete M.shas[k]});saveM()}
 function defaultRepo(){var m=location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i);return m?m[1]+'/study-data':''}
@@ -1109,7 +1339,7 @@ function explain(status,writing){
   if(status===403||status===429)return 'GitHub refused for now. The app will try again by itself.';
   return 'GitHub had a problem ('+status+'). The app will try again by itself.'}
 async function api(path,opt){
-  opt=opt||{};var ctl=new AbortController(),tm=setTimeout(function(){ctl.abort()},30000);
+  opt=opt||{};var ctl=new AbortController(),tm=setTimeout(function(){ctl.abort()},opt.method==='PUT'?120000:30000);
   try{
     var r;try{r=await fetch(API+M.repo+path,{method:opt.method||'GET',cache:'no-store',signal:ctl.signal,body:opt.body,
       headers:{Authorization:'Bearer '+M.key,Accept:opt.raw?'application/vnd.github.raw+json':'application/vnd.github+json'}})}
@@ -1144,7 +1374,7 @@ async function pullCards(t){
   var names=Object.keys(got);
   for(i=0;i<names.length;i++){await storePut(names[i],got[names[i]]);setPack(names[i],got[names[i]]);M.shas['cards/'+names[i]]=t['cards/'+names[i]]}
   if(feed!==FEED){await storePut('packs.json',feed);FEED=feed;M.shas['cards/packs.json']=ps}
-  await pullMagpie(t,feed);await pullFun(t);
+  await pullMagpie(t,feed);await pullFun(t);await pullSess(t,feed);
   packError='';saveM();applyFeed()}
 /* a damaged word file must not stop the other subjects, so the old one is kept */
 async function pullFun(t){
@@ -1203,13 +1433,14 @@ function syncNow(shown){
       var ids=S.users.map(function(u){return u.id});
       for(var i=0;i<ids.length;i++)await pushPerson(ids[i],t);
       for(i=0;i<ids.length;i++)await pushMagpie(ids[i],t);
+      for(i=0;i<ids.length;i++)await pushSess(ids[i],t);
       M.pending=Math.max(0,M.pending-before);M.last=Date.now();M.err='';
     }catch(e){M.err=e.plain?e.message:'Sync stopped: '+e.message}
     saveM()})().then(function(){syncing=null;refresh();if(syncAgain){syncAgain=false;if(owed()&&!M.err)return syncNow()}});
   if(shown)refresh();
   return syncing}
 function syncSoon(){if(M.on&&owed())syncNow()}
-function busy(){return V.name==='session'||V.name==='speed'||/^mag./.test(V.name)}
+function busy(){return V.name==='session'||V.name==='speed'||/^(mag.|sess(q|end|pic|vio)$)/.test(V.name)}
 /* redraw after a sync, but never under someone answering or typing */
 function refresh(){if(busy()||V.name==='summary'||V.name==='speeddone')return;
   if(V.name==='parent'&&!(parent.unlocked&&(parent.tab==='sync'||parent.tab==='progress'||parent.tab==='magpie')))return;
@@ -1243,7 +1474,7 @@ setInterval(function(){if(M.on&&(owed()||M.err)&&!busy()&&document.visibilitySta
 /* ---------- render and events ---------- */
 function render(){
   dress();app.classList.toggle('in',entering);app.classList.toggle('quick',V.name==='session'||V.name==='speed');entering=false; /* things move only as a screen opens, not on each key */
-  var f={who:viewWho,subjects:viewSubjects,subject:viewSubject,session:viewSession,summary:viewSummary,speedpick:viewSpeedPick,speed:viewSpeed,speeddone:viewSpeedDone,parent:viewParent,magadd:viewMagAdd,magpick:viewMagPick,magguess:viewMagGuess,maguse:viewMagUse,magbook:viewMagBook,help:viewHelp,stickers:viewStickers}[V.name]||viewWho;
+  var f={who:viewWho,subjects:viewSubjects,subject:viewSubject,session:viewSession,summary:viewSummary,speedpick:viewSpeedPick,speed:viewSpeed,speeddone:viewSpeedDone,parent:viewParent,magadd:viewMagAdd,magpick:viewMagPick,magguess:viewMagGuess,maguse:viewMagUse,magbook:viewMagBook,help:viewHelp,stickers:viewStickers,sesslist:viewSessList,sess:viewSess,sessq:viewSessQ,sessend:viewSessEnd,sesspic:viewSessPic,sessres:viewSessRes,sessvio:viewSessVio}[V.name]||viewWho;
   app.innerHTML=f();
   if(V.name==='magpick')drawPage();
   var box=document.getElementById('ans');if(box){box.focus();box.setSelectionRange(box.value.length,box.value.length)}}
@@ -1261,6 +1492,7 @@ function msg(id,t){var e=document.getElementById(id);if(e)e.textContent=t}
 app.addEventListener('click',function(e){
   var kb=e.target.closest('[data-key]');if(kb){key(kb.dataset.key,V.name==='speed'?'speed':'ses');return}
   var ins=e.target.closest('[data-ins]');if(ins){var bx=document.getElementById('ans');if(bx){bx.setRangeText(ins.dataset.ins,bx.selectionStart,bx.selectionEnd,'end');bx.focus()}return}
+  var sy=e.target.closest('[data-sym]');if(sy){sym(sy.dataset.sym);return}
   var ob=e.target.closest('[data-opt]');if(ob&&ses&&!ses.ans){var c=ses.queue[ses.i].c;if(c.kind==='yn')submit(ob.dataset.opt);else{var i=+ob.dataset.opt;submit(ses.opts[i]);if(ses&&ses.ans){ses.ans.given=i;render()}}return}
   var b=e.target.closest('[data-act]');if(!b||b.disabled)return;var a=b.dataset.act,id=b.dataset.id;
   if(/^(subjects?|start|who)$/.test(a))magNote='';
@@ -1288,10 +1520,12 @@ app.addEventListener('click',function(e){
   else if(a==='ptab'){parent.tab=id;render()}
   else if(a==='pu'){parent.u=id;render()}
   else if(a.slice(0,3)==='mag')magAct(a,id,b)
+  else if(/^(sess|vio)/.test(a))sessAct(a,id,b)
+  else if(a==='notype'){S.settings.noTyping=!S.settings.noTyping;save();render()}
   else if(a==='setpin'){var v=(document.getElementById('pin1')||{}).value||'';if(!/^\d{4}$/.test(v)){msg('pinmsg','Use exactly four digits.');return}S.settings.pin=v;parent.unlocked=true;save();render()}
   else if(a==='unlock'){var w=(document.getElementById('pin2')||{}).value||'';if(w===S.settings.pin){parent.unlocked=true;render()}else msg('pinmsg','That PIN does not match.')}
   else if(a==='adduser'){var nm=((document.getElementById('newuser')||{}).value||'').trim();if(!nm)return;var nid=nm.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'user';while(user(nid))nid+='-'+rnd(10);var fp0=feedPerson(nid),ls=fp0?Object.keys(fp0.subjects||{}).filter(function(k){return (fp0.subjects[k].packs||[]).length}):[];S.users.push({id:nid,name:nm,subjects:ls.length?ls:['maths']});recheck(nid);save();render()}
-  else if(a==='deluser'){if(parent.armed!=='del-'+id){parent.armed='del-'+id;render();return}parent.armed='';S.users=S.users.filter(function(u){return u.id!==id});delete S.prog[id];if(S.mag)delete S.mag[id];recheck(id);save();render()}
+  else if(a==='deluser'){if(parent.armed!=='del-'+id){parent.armed='del-'+id;render();return}parent.armed='';S.users=S.users.filter(function(u){return u.id!==id});delete S.prog[id];if(S.mag)delete S.mag[id];if(S.sess)delete S.sess[id];recheck(id);save();render()}
   else if(a==='togsub'){var u=user(b.dataset.u),ix=u.subjects.indexOf(id),hk='hide-'+u.id+'/'+id;if(ix>=0){if(parent.armed!==hk){parent.armed=hk;render();return}if(u.subjects.length>1)u.subjects.splice(ix,1)}else u.subjects.push(id);parent.armed='';save();render()}
   else if(a==='addsub'){var sn=((document.getElementById('newsub')||{}).value||'').trim();if(!sn)return;var sid='x-'+sn.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');if(!S.custom[sid]&&!CATALOGUE[sid])S.custom[sid]={name:sn};save();render()}
   else if(a==='seen'){S.settings.seenBefore=!S.settings.seenBefore;save();render()}
@@ -1304,7 +1538,8 @@ app.addEventListener('click',function(e){
     if(parent.armed!=='restore'){parent.armed='restore';var keep=txt;render();var r2=document.getElementById('rs');if(r2)r2.value=keep;return}
     parent.armed='';S=o;if(!S.custom)S.custom={};if(!S.prog)S.prog={};applyFeed();recheck();save();go('who')}
 });
-app.addEventListener('change',function(e){if(e.target.dataset.photo){openPhoto(e.target.files&&e.target.files[0]);return}var dl=e.target.closest('[data-day]');if(dl){var ds=dl.dataset;(S.settings[ds.day]||(S.settings[ds.day]={}))[ds.k]=+dl.value;save();return}var s=e.target.closest('[data-set]');if(s){S.settings[s.dataset.set]=+s.value;save()}});
+app.addEventListener('input',function(e){if(e.target.classList.contains('sa')&&CUR)sessInput(e.target)});
+app.addEventListener('change',function(e){if(e.target.dataset.page){takeShot(e.target.files&&e.target.files[0],e.target.dataset.photo);return}if(e.target.dataset.photo){openPhoto(e.target.files&&e.target.files[0]);return}var dl=e.target.closest('[data-day]');if(dl){var ds=dl.dataset;(S.settings[ds.day]||(S.settings[ds.day]={}))[ds.k]=+dl.value;save();return}var s=e.target.closest('[data-set]');if(s){S.settings[s.dataset.set]=+s.value;save()}});
 document.addEventListener('keydown',function(e){
   if(e.target&&e.target.id==='ans'){if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submitTyped()}return}
   if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
@@ -1334,15 +1569,16 @@ async function loadCards(){
     else{delete M.shas['cards/'+files[i]];packError='Some cards could not be loaded. Connect to the internet and open the app again.'}}
   for(var id in feed.people){var w=null;try{w=await get(magFile(id))}catch(e){}if(w&&w.words)setPack(magFile(id),w);else delete M.shas['magpie/'+id+'/words.json']}}
 /* after the first screen is up, so it never holds it back */
+async function loadSess(){var j=null;try{j=await storeGet('sessions.json')}catch(e){}if(j&&!Object.keys(SIDX).length)SIDX=j}
 async function loadFun(){var j=null;try{j=await storeGet('quotes.json')}catch(e){}if(!j&&!M.on)try{j=await getJSON('quotes.json')}catch(e){}
   if(j&&Array.isArray(j.quotes)&&!QUOTES.length)QUOTES=j.quotes}
 async function boot(){
   try{localStorage.setItem(KEY+'.t','1');localStorage.removeItem(KEY+'.t')}catch(e){memoryOnly=true}
   await loadCards();applyFeed();
-  window.__study={bestVoice:bestVoice,S:function(){return S},M:function(){return M},ses:function(){return ses},sp:function(){return sp},cardsFor:cardsFor,render:render,FEED:function(){return FEED},applyFeed:applyFeed,plan:plan,timing:timing,mergeProg:mergeProg,mergeMag:mergeMag,syncNow:syncNow};render();
+  window.__study={bestVoice:bestVoice,S:function(){return S},M:function(){return M},ses:function(){return ses},sp:function(){return sp},cardsFor:cardsFor,render:render,FEED:function(){return FEED},applyFeed:applyFeed,plan:plan,timing:timing,mergeProg:mergeProg,mergeMag:mergeMag,mergeSess:mergeSess,checkPart:checkPart,shot:function(){return shotAt},SIDX:function(){return SIDX},syncNow:syncNow};render();
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
-  loadFun().then(function(){if(M.on)syncNow()})}
+  loadFun().then(loadSess).then(function(){refresh();if(M.on)syncNow()})}
 boot();
 })();
 </script>
