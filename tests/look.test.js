@@ -36,6 +36,7 @@ const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', woff
   const moving = () => p.evaluate(() => document.getElementById('app').classList.contains('in')); ok(await moving(), 'a new question pops in');
   await p.click('[data-key="1"]'); ok(!(await moving()), 'but nothing moves again on a key press');
   await act('quit'); ok(!(await got()).length, 'stopping early gives no sticker, and says nothing of it');
+  await p.evaluate(() => { window.__study.S().settings.checkSize = 10; });
   await set('.btn[data-act="start"]', 1); let s = await got();
   ok(s.length === 1 && s[0] === 'quokka..1' && (await text()).includes('New sticker: Quokka'), 'a session ends with a sticker, wrong answers or not'); ok(await bits() > 0, 'and confetti');
   await p.mouse.click(5, 400); ok(!(await bits()), 'which any tap clears');
@@ -51,7 +52,7 @@ const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', woff
   await act('subject', '.ghost'); await act('subjects');
   ok(await p.evaluate(() => document.querySelector('[data-act="stickers"]').getBoundingClientRect().bottom < document.querySelector('.tile').getBoundingClientRect().top + 1), 'the way to her stickers is above the subjects');
   await act('stickers'); ok((await p.$$('.book .stk[role=img]')).length === s.length, 'the page shows them all'); await shot('t-book');
-  ok(/20 cards learned/.test(await text()) && /5 cards learned/.test(await text()) && /1\s*day of practice/.test(await text()), 'and what she has learned');
+  ok(/19 cards learned/.test(await text()) && /5 cards learned/.test(await text()) && /1\s*day of practice/.test(await text()), 'and what she has learned');
   ok(!/missed|days in a row/i.test(await text()), 'with nothing about days missed');
   await act('buddy', '[data-id="axolotl"]'); await act('subjects'); ok(await p.$('.pal use[href="#q-axolotl"]'), 'the buddy can be changed');
   ok(!(await got('q')).length, 'another person has their own');

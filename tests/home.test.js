@@ -67,12 +67,11 @@ const old = { v: 1, ids: 2, users: [{ id: 'p', name: 'Tester', subjects: ['engli
 
   // ---- a day's work, from the plan
   await open('2027-01-05'); await act('user');
-  ok(/Start with Maths/.test(await text()) && (await text()).includes('Review 40, then learn the ones you miss') && (await text()).includes('Learn 3 new words'), 'home: says where to start and how much');
+  ok(/Start with Maths/.test(await text()) && (await text()).includes('Review 40') && (await text()).includes('Learn 3 new words'), 'home: says where to start and how much');
   ok(await p.$eval('.tile.next b', b => b.textContent) === 'Maths', 'home: the first subject is marked'); await shot('home');
   await act('subject', '[data-id="maths"]'); ok((await text()).includes('Start Review') && !(await text()).includes('Check-in'), 'maths: says what to do, without Check-in'); await shot('maths');
-  ok(await set('check', 2) === 20 && (await text()).includes('Next: learn 2 cards you missed'), 'maths: a set of 20, then the two missed');
+  ok(await set('check', 2) === 20 && (await text()).includes('Next: review 20 more') && (await text()).includes('come back in the next few days'), 'maths: a set of 20, then 20 more, and the two missed wait for another day');
   ok((await text()).includes('This took 3 minutes') && (await text()).includes('Your time today'), 'the time the session took'); await shot('summary');
-  await set('learn'); ok((await text()).includes('Next: review 20'), 'maths: then 20 more');
   await set('check'); ok((await text()).includes('Maths is done for today') && (await text()).includes('Next: English'), 'maths: done, and the next subject offered');
   await act('subject', '[data-id="english"]'); ok((await text()).includes('Learn 3 new words') && !(await p.$('[data-mode="check"]')), 'English: new words go to Learn');
   ok(await set('learn') === 6, 'three words, each asked both ways'); ok((await text()).includes('done for today') && (await text()).includes('Learn 3 more new words'), 'well inside the time: a few more are offered'); await shot('more');
@@ -105,14 +104,14 @@ const old = { v: 1, ids: 2, users: [{ id: 'p', name: 'Tester', subjects: ['engli
   files['maths.json'].cards.push(...num('n', 8, { teach: true })); files['maths.json'].first = ['n5', 'm45'].concat(files['maths.json'].first);
   await open('2027-01-07'); await p.evaluate(() => { const c = window.__study.S().prog.p.maths.cards; c.m3 = { s: 'L', ivl: 0, ease: 2.5, due: '2027-01-07', reps: 0, laps: 0, ms: 1, t: 1 }; window.__study.render(); });
   ok(await p.evaluate(() => !window.__study.S().prog.p.maths.cards.m45 === true && window.__study.plan('p', 'maths').check <= 20), 'moving a card to the front does not bring back 40 a day');
-  await act('user'); await act('subject', '[data-id="maths"]'); ok(/learn 8 new cards and 1 you missed/i.test(await text()), 'says which cards are new and which were missed'); await shot('mixed');
+  await act('user'); await act('subject', '[data-id="maths"]'); ok(/learn 3 cards you missed, then learn 8 new cards, then review 12/i.test(await text()), 'cards missed before today come first, then the new ones'); await shot('mixed');
   await p.click('.btn[data-act="start"]'); if (await p.evaluate(() => window.__study.ses().mode === 'review')) { await act('quit'); await p.click('.mode[data-mode="learn"]'); }
-  ok(await p.evaluate(() => { const q = window.__study.ses().queue.map(x => x.c.id); return q.includes('m3') && q.includes('n5'); }), 'the missed card and the first in the order both come first'); await act('quit');
+  ok(await p.evaluate(() => { const q = window.__study.ses().queue.map(x => x.c.id); return q.length === 3 && q.includes('m3') && !q.includes('n5'); }), 'the first set is the missed cards alone'); await act('quit');
   ok(await p.evaluate(() => Object.keys(window.__study.S().prog.p.maths.cards).length === 45), 'maths progress: 5 from before and 40 more');
   await act('help'); ok((await text()).includes('What the words mean'), 'Help opens from a subject'); await shot('help'); await act('helpback'); ok(/learn 8 new/i.test(await text()), 'and goes back to it');
   await act('subjects'); await act('who'); await act('parent'); await p.fill('#pin2', '2468'); await act('unlock'); ok((await text()).includes('Time spent, last 7 days') && (await text()).includes('Latest sessions'), 'Parent: time by day and by session'); await shot('progress');
   await act('ptab', '[data-id="settings"]'); await p.selectOption('[data-day="most"][data-k="p/maths"]', '10'); await p.selectOption('[data-day="mins"][data-k="p/maths"]', '-1'); await shot('settings');
-  await open('2027-01-07'); ok(await p.evaluate(() => window.__study.plan('p', 'maths').check === 10), 'a parent can change the numbers');
+  await open('2027-01-07'); ok(await p.evaluate(() => (q => q.learn + q.check === 10)(window.__study.plan('p', 'maths'))), 'a parent can change the numbers');
 
   // ---- a slow day stops at the day's time, not at the end of the set
   await open('2027-01-08'); await p.evaluate(() => { const S = window.__study, m = S.S().prog.p.maths; S.S().settings.mins = { 'p/maths': 15 }; S.S().settings.most = { 'p/maths': 20 }; m.time = {}; m.cards = {}; m.log = []; S.render(); });

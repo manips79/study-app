@@ -243,7 +243,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 <script>
 (function(){
 'use strict';
-var KEY='studyapp.v1', VERSION='1.11 (2 Jan 2027)';
+var KEY='studyapp.v1', VERSION='1.12 (2 Jan 2027)';
 var app=document.getElementById('app');
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function pad2(n){return String(n).padStart(2,'0')}
@@ -261,9 +261,10 @@ function secs(ms){return (ms/1000).toFixed(ms<10000?1:0)+' s'}
 /* mins: how long a day should take. daily: the most new words (or cards) in a day; for maths, the most cards met
    elsewhere but not yet asked here, with dailyHarder while any of a pack's `harder` list is left. sec: a first guess at
    the seconds one answer takes, until there are real ones. learnFirst: new cards are taught, never asked cold.
-   A parent can change mins and daily. */
+   again: the most missed cards a day that come back ahead of everything else; they wait for the day after the miss.
+   A person's `plan` in packs.json comes before these, and a parent's choice in Settings before both. */
 var CATALOGUE={
-  maths:{name:'Maths',packs:['maths-facts.json'],speed:true,mins:15,daily:20,dailyHarder:40,sec:20},
+  maths:{name:'Maths',packs:['maths-facts.json'],speed:true,mins:15,daily:20,dailyHarder:40,sec:20,again:5},
   english:{name:'English vocabulary',packs:[],soon:true,mins:15,daily:3,sec:13,learnFirst:true},
   french:{name:'French',packs:[],soon:true,mins:10,daily:2,sec:13,learnFirst:true},
   music:{name:'Music theory',packs:[],soon:true,daily:5},
@@ -272,7 +273,12 @@ var CATALOGUE={
 var DAILY=10, SEC=15;
 /* FEED is packs.json, written by tools/refresh_packs.py from sources.json. It says which person
    gets which card packs, so each person's cards come from their own linked folder. Without
-   packs.json the app falls back to the catalogue's packs for everyone. */
+   packs.json the app falls back to the catalogue's packs for everyone.
+   people.<id>.plan, all optional: {steps:[{from:date, mins:{subject:minutes}, new:{subject:most new a day},
+   day:minutes for everything, rest:subject}],
+   swap:{subject:{for:subject, days:[0 to 6, Sunday is 0]}}}. The last step that has begun counts. `rest`
+   gets whatever the other subjects do not need of `day`, and never less than its own minutes. On a swap's days its
+   subject takes the place of the other one, once it has cards; on the rest of the week it has the day off. */
 var PACKS={}, packError='', FEED=null;
 function subjName(sid){return CATALOGUE[sid]?CATALOGUE[sid].name:(FEED&&FEED.names&&FEED.names[sid]?FEED.names[sid]:(S.custom[sid]?S.custom[sid].name:sid))}
 function feedPerson(uid){return FEED&&FEED.people[uid]?FEED.people[uid]:null}
@@ -434,20 +440,39 @@ function counts(u,sid,pk){
 function taught(sid,c){return !!(c.teach||!S.settings.seenBefore||(CATALOGUE[sid]||{}).learnFirst)}
 function harderLeft(u,sid){var st=P(u,sid).cards,ids={};packsFor(u,sid).forEach(function(f){var k=PACKS[f]||{};(k.harder||k.first||[]).forEach(function(id){ids[id]=1})});
   return cardsFor(u,sid).some(function(c){return ids[c.id]&&!st[c.id]&&!taught(sid,c)&&!waiting(c)})}
-function suggested(u,sid){var k=CATALOGUE[sid]||{};return k.dailyHarder&&harderLeft(u,sid)?k.dailyHarder:k.daily||DAILY}
+function suggested(u,sid){var k=CATALOGUE[sid]||{},n=(stepNow(u).new||{})[sid];return n||(k.dailyHarder&&harderLeft(u,sid)?k.dailyHarder:k.daily||DAILY)}
+function dayPlan(u){return FEED&&(FEED.people[u]||FEED.people[FEED.unlinked_people_use]||{}).plan||{}}
+function stepNow(u){var v={};(dayPlan(u).steps||[]).slice().sort(function(a,b){return a.from<b.from?-1:1}).forEach(function(x){if(x.from<=today())v=x});return v}
 function daily(u,sid){return (S.settings.most||{})[u+'/'+sid]||suggested(u,sid)}
-function minsFor(u,sid){var m=(S.settings.mins||{})[u+'/'+sid]||(CATALOGUE[sid]||{}).mins||0;return m<0?0:m} /* 0: no limit */
-/* what there is to learn, one entry per word (both ways of asking it) or card: words already begun, then the order in
-   `first`. Cards missed and new ones take turns, so neither waits for the other. */
+function usualMins(u,sid){
+  var x=stepNow(u),m=(x.mins||{})[sid]||(CATALOGUE[sid]||{}).mins||0;if(!x.day||x.rest!==sid||!user(u))return m;
+  /* settled when she starts the subject, so finishing another one quickly does not open it again */
+  var k=S.rest||(S.rest={}),id=u+'/'+sid,t=today();if(k[id]&&k[id][0]===t&&spent(u,sid,t))return k[id][1];
+  var need=user(u).subjects.reduce(function(n,o){return o===sid?n:n+spent(u,o,t)+plan(u,o).secs},0);
+  k[id]=[t,Math.max(m,Math.round(x.day-need/60))];return k[id][1]}
+function minsFor(u,sid){var m=(S.settings.mins||{})[u+'/'+sid]||usualMins(u,sid);return m<0?0:m} /* 0: no limit */
+/* the weekdays on which one subject takes another's place */
+function swapDays(u,sid){var w=(dayPlan(u).swap||{})[sid];return w?(S.settings.swap||{})[u+'/'+sid]||w.days||[]:null}
+function resting(u,sid,day){
+  day=day||today();var p=day.split('-').map(Number),wd=new Date(p[0],p[1]-1,p[2]).getDay(),sw=dayPlan(u).swap||{},own=swapDays(u,sid),us=user(u);
+  if(own)return own.indexOf(wd)<0;
+  return Object.keys(sw).some(function(x){return sw[x].for===sid&&us&&us.subjects.indexOf(x)>=0&&swapDays(u,x).indexOf(wd)>=0&&cardsFor(u,x).some(function(c){return !c.from||c.from<=day})})}
+function backOn(u,sid){for(var i=1;i<8;i++){var d=addDays(today(),i);if(!resting(u,sid,d))return i===1?'tomorrow':'on '+longDay(d).split(' ')[0].replace(',','')}return ''}
+/* cards made from mistakes on paper: a pack's `mistakes` list. New ones are treated like cards missed here. */
+function slips(u,sid){var o={};packsFor(u,sid).forEach(function(f){((PACKS[f]||{}).mistakes||[]).forEach(function(id){o[id]=1})});return o}
+/* what there is to learn, one entry per word (both ways of asking it) or card. Cards missed come first, the latest day's
+   misses before older ones; then words already begun, then the order in `first`. at: when it was missed. */
 function toLearn(u,sid,pk){
-  var st=P(u,sid).cards,by={},all=[],begun={};
+  var st=P(u,sid).cards,by={},all=[],begun={},slip=slips(u,sid);
   firstFirst(u,sid,cardsFor(u,sid,pk)).forEach(function(c){var x=st[c.id],k=c.wid||c.id;if(x&&x.s==='R'){begun[k]=1;return}
     if(!x&&(waiting(c)||!taught(sid,c)))return;
-    if(!by[k])all.push(by[k]={id:k,cards:[],missed:false});by[k].cards.push(c);if(x)by[k].missed=true});
-  var miss=all.filter(function(w){return w.missed}),fresh=all.filter(function(w){return !w.missed}),out=[];
-  fresh=fresh.filter(function(w){return begun[w.id]}).concat(fresh.filter(function(w){return !begun[w.id]}));
-  while(miss.length||fresh.length){if(miss.length)out.push(miss.shift());if(fresh.length)out.push(fresh.shift())}
-  return out}
+    if(!by[k])all.push(by[k]={id:k,cards:[],missed:false,at:0});by[k].cards.push(c);if(x||slip[c.id]){by[k].missed=true;if(x)by[k].at=x.t||0}});
+  var miss=all.filter(function(w){return w.missed}),fresh=all.filter(function(w){return !w.missed}),day=function(w){return w.at?dstr(new Date(w.at)):'9'};
+  miss.sort(function(a,b){return day(a)<day(b)?1:day(a)>day(b)?-1:0});
+  return miss.concat(fresh.filter(function(w){return begun[w.id]}),fresh.filter(function(w){return !begun[w.id]}))}
+/* of the cards learned today, how many had been missed and how many were new */
+function learnt(u,sid){var start=new Date();start.setHours(0,0,0,0);var was={},now={},slip=slips(u,sid),wid={},o={again:0,fresh:0};cardsFor(u,sid).forEach(function(c){if(c.wid)wid[c.id]=c.wid});
+  P(u,sid).log.forEach(function(l){var k=wid[l[1]]||l[1];if(l[4]==='l'&&l[0]>=+start){if(!now[k]){now[k]=1;if(was[l[1]]||slip[l[1]])o.again++;else o.fresh++}}else if(l[4]!=='l')was[l[1]]=1});return o}
 /* ---------- time ----------
    Each session is timed while she is using it: P().time[start] = [seconds, mode, cards done]. Nothing counts while the
    app is in the background, and at most IDLE of any pause with no touch does. Modes are as in the log, and s, a speed round. */
@@ -480,21 +505,28 @@ function timing(u,sid){
     if(m==='r'){rn++;ok+=l[2]}
     if(l[0]>=start){var id=m+(m==='l'?wid[l[1]]||l[1]:l[1]);if(!seen[id]){seen[id]=1;did[m]++}}});
   return {now:now,did:did,sec:rt/rc,lsec:lt/lc,words:words,good:rn<10||ok/rn>=.85}}
-/* What is left to do today. Reviews come first, longest overdue first; then new words or cards, if there is time.
-   Reviews that do not fit wait until tomorrow. In maths, Learn (missed and new cards) gets half of what the reviews
-   leave, and Review of cards not yet asked here gets the rest; either can use time the other does not need. */
+/* What is left to do today: cards missed on an earlier day, a few; then reviews, longest overdue first; then new words or
+   cards, if there is time. What does not fit waits. New maths is of two kinds, cards to be taught (Learn) and cards met
+   elsewhere but not yet asked here (check): they share the day's number and the time the reviews leave, half each, and
+   either can use what the other does not need. set: what the next Learn holds. */
 function plan(u,sid,pk){
-  var c=counts(u,sid,pk),t=timing(u,sid),pool=toLearn(u,sid,pk),goal=daily(u,sid),mins=minsFor(u,sid),
+  var c=counts(u,sid,pk),t=timing(u,sid),pool=toLearn(u,sid,pk),goal=daily(u,sid),mins=minsFor(u,sid),most=(CATALOGUE[sid]||{}).again||1/0,ln=learnt(u,sid),
     cold=cardsFor(u,sid).some(function(x){return !taught(sid,x)&&!waiting(x)}),
     left=mins?mins*60-t.now.r-t.now.c-t.now.l:1/0,fit=function(want,secs,each){return Math.max(0,Math.min(want,secs===1/0?want:Math.floor(secs/each)))},
-    o={cold:cold,words:t.words,did:t.did.r+t.did.c+t.did.l,check:0,extra:0,waiting:pool.length};
+    o={cold:cold,words:t.words,did:t.did.r+t.did.c+t.did.l,again:0,review:0,learn:0,check:0,extra:0,secs:0,total:0,next:'',later:0,waiting:pool.length,set:[]};
+  if(resting(u,sid)){o.off=backOn(u,sid)||'another day';return o}
+  var miss=pool.filter(function(w){return w.missed&&(!w.at||dstr(new Date(w.at))<today())}),fresh=pool.filter(function(w){return !w.missed});
+  o.again=fit(Math.min(miss.length,most-ln.again),left,t.lsec);left-=o.again*t.lsec;
+  o.slips=Math.max(0,most-ln.again-o.again);
   o.review=fit(mins?c.due:Math.min(c.due,S.settings.reviewCap-t.did.r),left,t.sec);left-=o.review*t.sec;
-  if(cold){var want=Math.max(0,Math.min(c.unseen,goal-t.did.c)),share=left+t.now.c+t.now.l;
-    o.learn=mins?fit(pool.length,Math.min(left,Math.max(share/2,share-t.now.c-want*t.sec)-t.now.l),t.lsec):Math.min(pool.length,Math.max(0,DAILY-t.did.l));
-    o.check=fit(want,left-o.learn*t.lsec,t.sec)}
-  else o.learn=fit(Math.min(pool.length,goal-t.did.l),left,t.lsec);
-  o.fresh=pool.slice(0,o.learn).filter(function(w){return !w.missed}).length;
-  o.total=o.review+o.check+o.learn;o.next=o.review?'review':o.learn?'learn':o.check?'check':'';
+  var want=Math.max(0,goal-t.did.c-ln.fresh);
+  if(cold){var took=ln.fresh*t.lsec,share=left+t.now.c+took,ask=Math.min(c.unseen,want);
+    o.learn=fit(Math.min(fresh.length,want,Math.max(Math.ceil(goal/2)-ln.fresh,want-c.unseen)),mins?Math.min(left,Math.max(share/2,share-t.now.c-ask*t.sec)-took):left,t.lsec);
+    o.check=fit(Math.min(ask,want-o.learn),left-o.learn*t.lsec,t.sec)}
+  else o.learn=fit(Math.min(fresh.length,want),left,t.lsec);
+  o.set=o.again?miss.slice(0,o.again):fresh.slice(0,o.learn);
+  o.secs=(o.again+o.learn)*t.lsec+(o.review+o.check)*t.sec;
+  o.total=o.again+o.review+o.check+o.learn;o.next=o.again?'learn':o.review?'review':o.learn?'learn':o.check?'check':'';
   o.later=o.next?0:c.due;
   /* quick and mostly right: a few more new words, if she wants them */
   if(!o.next&&!c.due&&!cold&&mins&&t.did.l&&t.good&&left>mins*24)o.extra=fit(Math.min(pool.length,goal,2*goal-t.did.l),left,t.lsec);
@@ -504,19 +536,20 @@ function toDo(u){return inOrder(u.subjects).filter(function(s){return plan(u.id,
 var STEP={review:'Review',check:'Review',learn:'Learn'};
 function many(n,w){return n+' '+w+(n===1?'':'s')}
 function inSets(n,size){return n>size?', in sets of '+size:''}
-function learnPart(pl){var w=pl.words?'word':'card',old=pl.learn-pl.fresh;
-  return 'learn '+(pl.fresh?many(pl.fresh,'new '+w):'')+(pl.fresh&&old?' and ':'')+(old?(pl.fresh?old:many(old,w))+' you missed':'')}
+function newPart(pl){return 'learn '+many(pl.learn,'new '+(pl.words?'word':'card'))}
+function missPart(pl){return 'learn '+many(pl.again,pl.words?'word':'card')+' you missed'}
 /* the day's work in one line, in the order it comes, such as "Review 18, then learn 3 new words" */
 function headline(pl){
-  var a=[];if(pl.review)a.push('review '+(pl.review+(pl.learn?0:pl.check)));if(pl.learn)a.push(learnPart(pl));
-  if(pl.check&&(pl.learn||!pl.review))a.push('review '+pl.check+(pl.review?' more':''));if(pl.check&&!pl.learn)a.push('learn the ones you miss');
+  var a=[];if(pl.again)a.push(missPart(pl));if(pl.review)a.push('review '+(pl.review+(pl.learn?0:pl.check)));if(pl.learn)a.push(newPart(pl));
+  if(pl.check&&(pl.learn||!pl.review))a.push('review '+pl.check+(pl.review?' more':''));
   var h=a.join(', then ');return h.charAt(0).toUpperCase()+h.slice(1)}
-function stepText(pl){var m=pl.next;return m==='learn'?'<b>Learn:</b> the app shows you each '+(pl.words?'word':'card')+' and its answer first. Then it asks you'+inSets(pl.learn,S.settings.learnSize)+'.':
-  m==='check'?'<b>Review:</b> try each one from memory'+inSets(pl.check,S.settings.checkSize)+'. Getting one wrong is fine. It goes to Learn, where the app explains it.':'<b>Review:</b> '+(pl.words?'words':'cards')+' you have done before. Try each one from memory'+inSets(pl.review,S.settings.reviewCap)+'.'}
+function stepText(pl){var m=pl.next;return m==='learn'?'<b>Learn:</b> the app shows you each '+(pl.words?'word':'card')+' and its answer first. Then it asks you'+inSets(pl.set.length,S.settings.learnSize)+'.':
+  m==='check'?'<b>Review:</b> try each one from memory'+inSets(pl.check,S.settings.checkSize)+'. Getting one wrong is fine. It comes back another day, and the app explains it first.':'<b>Review:</b> '+(pl.words?'words':'cards')+' you have done before. Try each one from memory'+inSets(pl.review,S.settings.reviewCap)+'.'}
 function extraBtn(pl){return pl.extra?'<p class="sub">There is time for a few more, if you would like to.</p><button class="btn ghost" data-act="start" data-mode="learn">Learn '+many(pl.extra,'more new '+(pl.words?'word':'card'))+'</button>':''}
 /* the card at the top of a subject: what to do today, or that today is done */
 function nextCard(pl){
   var h='<div class="card stack today">'+(fun()?art(palFor(V.sid)):'')+'<p class="tag" style="text-align:left;margin:0">Today</p><h2>';
+  if(pl.off)return h+esc(subjName(V.sid))+' is back '+pl.off+'</h2><p class="sub">Nothing to do here today. Go back and pick the subject with the bright edge.</p></div>';
   if(!pl.next)return h+(pl.did?'Done for today ✓':'Nothing to do today ✓')+'</h2><p class="sub">'+(pl.did?'Well done. ':'')+(pl.later?'The other '+many(pl.later,'card')+' can wait until tomorrow. ':'Come back tomorrow. ')+'You can do more below if you want to.</p>'+extraBtn(pl)+'</div>';
   return h+headline(pl)+'</h2><p class="sub">'+stepText(pl)+'</p><button class="btn" data-act="start" data-mode="'+pl.next+'">Start '+STEP[pl.next]+'</button></div>'}
 function streak(u){var t=today(),n=0,any=function(d){var a=S.prog[u]||{};for(var k in a)if(a[k].days&&a[k].days[d])return true;return false};
@@ -729,7 +762,7 @@ function viewSubjects(){
   var todo=toDo(u),any=u.subjects.some(function(s){return plan(u.id,s).did});
   var h=top(u.name,'who','',true)+'<div class="stack">'+warn()+(fun()?'<div class="hero"><button class="pal" data-act="squish" aria-label="Squish '+esc(palName(buddy(u.id)))+'">'+art(buddy(u.id))+'</button><div class="says">':'')+(todo.length?'<h2>'+(any?'Next: ':'Start with ')+esc(subjName(todo[0]))+'</h2><p class="sub">Tap the subject with the bright edge. Inside, it tells you what to do. Then come back here for the next one.</p>':'<h2>Done for today ✓</h2><p class="sub">Well done. Come back tomorrow, or tap a subject to do a little more.</p>')+(spent(u.id,'',today())>=60?'<p>You have practised for <b>'+mins(spent(u.id,'',today()))+'</b> today.</p>':'')+(fun()?'<p class="palsay" id="palsay" role="status"></p></div></div>'+bookBtn(u.id):'')+(V.note?'<p class="note" role="status">'+esc(V.note)+'</p>':'')+sessHome(u.id,true)+'<div class="tiles">';
   inOrder(u.subjects).forEach(function(s){var c=counts(u.id,s),pl=plan(u.id,s),on=startsOn(u.id,s),mg=s==='magpie',has=c.total>0||speedOn(u.id,s)||(mg&&!!PACKS[magFile(u.id)]);
-    h+='<button class="tile'+(has?'':' soon')+(s===todo[0]?' next':'')+'" data-act="subject" data-id="'+esc(s)+'"'+(fun()?' style="--t:'+palBg(palFor(s))+'">'+art(palFor(s)):'>')+'<b>'+esc(subjName(s))+'</b><small>'+(!has?(on?'Starts '+longDay(on):'No cards yet'):pl.total?headline(pl):mg?'Found a good word? Add it here':'Done for today ✓')+(spent(u.id,s,today())?' · '+short(spent(u.id,s,today())):'')+'</small></button>'});
+    h+='<button class="tile'+(has?'':' soon')+(s===todo[0]?' next':'')+'" data-act="subject" data-id="'+esc(s)+'"'+(fun()?' style="--t:'+palBg(palFor(s))+'">'+art(palFor(s)):'>')+'<b>'+esc(subjName(s))+'</b><small>'+(!has?(on?'Starts '+longDay(on):'No cards yet'):pl.off?'Back '+pl.off:pl.total?headline(pl):mg?'Found a good word? Add it here':'Done for today ✓')+(spent(u.id,s,today())?' · '+short(spent(u.id,s,today())):'')+'</small></button>'});
   h+='</div>'+sessHome(u.id,false)+'</div>';return h}
 
 function viewSubject(){
@@ -744,7 +777,7 @@ function viewSubject(){
   if(c.total){
     h+=nextCard(pl)+'<h3 style="margin-top:8px">Or choose for yourself</h3>';
     var again=c.due||!c.unseen;
-    h+=mode('learn',pl.waiting,'Learn',pl.waiting?(pl.words?'New words':pl.cold?'New cards, and cards you missed':'New cards')+'. You see the answer first, then you try. '+Math.min(pl.waiting,pl.learn||pl.extra||S.settings.learnSize,S.settings.learnSize)+' at a time.':pl.cold?'Cards you miss in Review wait here.':'No new cards are waiting.');
+    h+=mode('learn',pl.waiting,'Learn',pl.waiting?(pl.words?'New words':pl.cold?'New cards, and cards you missed':'New cards')+'. You see the answer first, then you try. '+Math.min(pl.waiting,pl.set.length||pl.extra||S.settings.learnSize,S.settings.learnSize)+' at a time.':pl.cold?'Cards you miss in Review wait here.':'No new cards are waiting.');
     h+=mode(again?'review':'check',again?c.due:c.unseen,'Review',!c.due&&!c.unseen?'Nothing is back today.':'Cards you have done before. Try each one from memory. '+Math.min(again?c.due:c.unseen,again?S.settings.reviewCap:S.settings.checkSize)+' at a time.');
   }
   if(spd)h+='<button class="mode" data-act="speedpick"><span class="n">⏱</span><span><b>Speed round</b><small>Ten mental-maths questions against the clock.</small></span><span class="go">›</span></button>';
@@ -754,15 +787,18 @@ function viewSubject(){
 
 /* ---------- sessions ---------- */
 function startSession(mode){
-  var u=V.u,sid=V.sid,st=P(u,sid).cards,t=today(),all=cardsFor(u,sid,picked(u,sid)),list=[],pl=plan(u,sid,picked(u,sid)),left=pl[mode]||(mode==='learn'&&pl.extra),intro=null,size=function(n){return Math.min(n,left||n)};
-  if(mode==='review'){list=all.filter(function(c){var x=st[c.id];return x&&x.s==='R'&&x.due<=t});list.sort(function(a,b){return st[a.id].due<st[b.id].due?-1:1});list=shuffle(oncePerWord(list).slice(0,size(S.settings.reviewCap)))}
+  var u=V.u,sid=V.sid,st=P(u,sid).cards,t=today(),all=cardsFor(u,sid,picked(u,sid)),list=[],pl=plan(u,sid,picked(u,sid)),left=mode==='learn'?pl.set.length||pl.extra:pl[mode],intro=null,size=function(n){return Math.min(n,left||n)};
+  if(mode==='review'){list=all.filter(function(c){var x=st[c.id];return x&&x.s==='R'&&x.due<=t});list.sort(function(a,b){return st[a.id].due<st[b.id].due?-1:1});
+    /* cards missed last time go to the front, within the day's number of misses */
+    if(pl.slips&&pl.slips<1/0){var bad=list.filter(function(c){return st[c.id].laps&&st[c.id].ivl===1}).slice(0,pl.slips);list=bad.concat(list.filter(function(c){return bad.indexOf(c)<0}))}
+    list=shuffle(oncePerWord(list).slice(0,size(S.settings.reviewCap)))}
   else if(mode==='check'){list=interleave(all.filter(function(c){return !st[c.id]&&!taught(sid,c)&&!waiting(c)}));list=oncePerWord(firstFirst(u,sid,list)).slice(0,size(S.settings.checkSize))}
-  else{var ws=shuffle(toLearn(u,sid,picked(u,sid)).slice(0,size(S.settings.learnSize))),nth=function(n){return ws.map(function(w){return w.cards[n]}).filter(Boolean)};
+  else{var ws=shuffle((pl.set.length?pl.set:toLearn(u,sid,picked(u,sid))).slice(0,size(S.settings.learnSize))),nth=function(n){return ws.map(function(w){return w.cards[n]}).filter(Boolean)};
     /* each word is shown once, then asked each way, with the other words in between */
     list=nth(0).concat(nth(1),nth(2));intro=list.filter(function(c,i){return i<ws.length||c.way==='hear'})}
   if(!list.length)return;
   ses={mode:mode,u:u,sid:sid,queue:list.map(function(c){return {c:c,first:true,asks:0}}),i:0,right:0,total:list.length,misses:[],t0:Date.now(),
-       phase:mode==='learn'?'intro':'quiz',intro:intro,introI:0,ans:null,buf:'',opts:null,qt:0,planned:!!pl[mode]};
+       phase:mode==='learn'?'intro':'quiz',intro:intro,introI:0,ans:null,buf:'',opts:null,qt:0,planned:mode==='learn'?pl.set.length>0:!!pl[mode]};
   if(ses.phase==='quiz')prepare();
   clockOn(u,sid,mode.charAt(0));
   go('session',{u:u,sid:sid});hear()}
@@ -833,9 +869,9 @@ function viewSummary(){
   var h=top(title,'subject')+'<div class="stack">'+prizeHTML(fun()&&ses.fun,ses.sid,'<div class="big">'+ses.right+'<span style="font-size:28px"> / '+ses.total+'</span></div><p class="sub">right first time</p><p style="margin-top:10px">This took <b>'+mins(ses.secs||0)+'</b>.</p>')+dayTimes(ses.u);
   if(ses.cut)h+='<p class="note">That is your time for '+esc(subjName(ses.sid))+' today. The rest can wait.</p>';
   if(ses.misses.length){h+='<h2>Worth another look</h2><div class="list">'+ses.misses.map(function(m){return '<div><div class="grow">'+m.q+'</div><div><b>'+m.show+'</b></div></div>'}).join('')+'</div>';
-    if(ses.mode==='check')h+='<p class="sub">These move to Learn, where each is explained before you try it again.</p>'}
+    if(ses.mode==='check')h+='<p class="sub">These come back in the next few days. Each is explained before you try it again.</p>'}
   var pl=plan(ses.u,ses.sid,picked(ses.u,ses.sid)),more=c.due?'review':c.unseen?'check':c.learn?'learn':'',todo=toDo(user(ses.u)).filter(function(x){return x!==ses.sid});
-  if(pl.next)h+='<button class="btn" data-act="start" data-mode="'+pl.next+'">Next: '+(pl.next==='learn'?learnPart(pl):'review '+(pl.review||pl.check)+(ses.mode!=='learn'?' more':''))+'</button>';
+  if(pl.next)h+='<button class="btn" data-act="start" data-mode="'+pl.next+'">Next: '+(pl.next==='learn'?(pl.again?missPart(pl):newPart(pl)):'review '+(pl.review||pl.check)+(ses.mode!=='learn'?' more':''))+'</button>';
   else{h+='<h2>'+esc(subjName(ses.sid))+' is done for today ✓</h2>';
     if(todo.length)h+='<button class="btn" data-act="subject" data-id="'+esc(todo[0])+'">Next: '+esc(subjName(todo[0]))+'</button>';
     h+=extraBtn(pl);if(more&&!pl.extra)h+='<button class="btn ghost" data-act="start" data-mode="'+more+'">Do some more '+STEP[more]+'</button>'}
@@ -1331,13 +1367,15 @@ function parentPeople(){
   h+='</div><p class="sub">Hiding a subject keeps its cards and results. Tap Show to bring it back.</p><div class="card stack"><h3>Add a person</h3><div><label for="newuser">Name</label><input id="newuser" type="text" maxlength="24" autocomplete="off"></div><button class="btn sm" data-act="adduser">Add person</button></div>';
   h+='<div class="card stack"><h3>Add a subject</h3><p class="sub">Each person’s cards come from their own set, so two people can both have Maths with different cards. A subject shows “No cards yet” until its cards have been built. You can also name your own.</p><div><label for="newsub">Subject name</label><input id="newsub" type="text" maxlength="30" autocomplete="off"></div><button class="btn sm" data-act="addsub">Add subject</button></div>';
   return h}
+function swapPick(u,sid){var on=swapDays(u,sid);if(!on)return '';var other=dayPlan(u).swap[sid].for;
+  return '<div><p class="sub">On these days '+esc(subjName(sid))+' takes the place of '+esc(subjName(other))+'.</p><div class="row" role="group" aria-label="Days for '+esc(subjName(sid))+'">'+[1,2,3,4,5,6,0].map(function(d){var y=on.indexOf(d)>=0;return '<button class="btn sm'+(y?'':' ghost')+'" data-act="swapday" data-k="'+esc(u+'/'+sid)+'" data-id="'+d+'" aria-pressed="'+y+'">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d]+'</button>'}).join('')+'</div></div>'}
 function parentSettings(){
   var s=S.settings;function sel(id,val,opts){return '<select id="'+id+'" data-set="'+id+'">'+opts.map(function(o){return '<option value="'+o+'"'+(o===val?' selected':'')+'>'+o+'</option>'}).join('')+'</select>'}
   var pickd=function(set,k,label,opts,now,sug){return '<div><label for="'+set+'-'+esc(k)+'">'+label+'</label><select id="'+set+'-'+esc(k)+'" data-day="'+set+'" data-k="'+esc(k)+'">'+[0].concat(opts).map(function(o){return '<option value="'+o+'"'+(o===now?' selected':'')+'>'+(o<0?'No limit':o||'Suggested ('+sug+')')+'</option>'}).join('')+'</select></div>'};
   var day=S.users.map(function(u){return inOrder(u.subjects).filter(function(sid){return cardsFor(u.id,sid).length}).map(function(sid){var k=u.id+'/'+sid,pl=plan(u.id,sid);
-    return '<h3>'+esc((S.users.length>1?u.name+': ':'')+subjName(sid))+'</h3>'+pickd('mins',k,'Minutes',[5,10,15,20,30,-1],(s.mins||{})[k]||0,(CATALOGUE[sid]||{}).mins||'no limit')+pickd('most',k,pl.cold?'Most cards to check that have not been tried here':pl.words?'Most new words':'Most new cards',[1,2,3,4,5,8,10,15,20,30,40],(s.most||{})[k]||0,suggested(u.id,sid))}).join('')}).join('');
+    return '<h3>'+esc((S.users.length>1?u.name+': ':'')+subjName(sid))+'</h3>'+pickd('mins',k,'Minutes',[5,10,15,20,30,-1],(s.mins||{})[k]||0,usualMins(u.id,sid)||'no limit')+pickd('most',k,pl.cold?'Most cards to check that have not been tried here':pl.words?'Most new words':'Most new cards',[1,2,3,4,5,8,10,15,20,30,40],(s.most||{})[k]||0,suggested(u.id,sid))+swapPick(u.id,sid)}).join('')}).join('');
   var look='<div class="card stack"><h2>Look</h2><p class="sub">Squishy friends adds characters, confetti and stickers once a profile is open. Plain is the simple look. Stickers are kept either way.</p>'+S.users.map(function(u){return '<div class="row" role="group" aria-label="Look for '+esc(u.name)+'"><span class="grow">'+esc(u.name)+'</span>'+LOOKS.map(function(l){var on=lookOf(u.id)===l[0];return '<button class="btn sm'+(on?'':' ghost')+'" data-act="look" data-u="'+esc(u.id)+'" data-id="'+l[0]+'" aria-pressed="'+on+'">'+l[1]+'</button>'}).join('')+'</div>'}).join('')+'</div>';
-  return look+(day?'<div class="card stack"><h2>Each day</h2><p class="sub">Reviews come first, then new words if there is time. Reviews that do not fit wait until tomorrow.</p>'+day+'</div>':'')+'<div class="card stack"><div><label for="learnSize">New cards in one Learn set</label>'+sel('learnSize',s.learnSize,[3,5,8,10])+'</div><div><label for="reviewCap">Most cards in one Review</label>'+sel('reviewCap',s.reviewCap,[15,20,30,40,60])+'</div><div><label for="checkSize">Cards in one Review of cards not tried here yet</label>'+sel('checkSize',s.checkSize,[10,20,30])+'</div><div class="row"><button class="btn sm'+(s.seenBefore?'':' ghost')+'" data-act="seen" aria-pressed="'+s.seenBefore+'">'+(s.seenBefore?'Ask first is on':'Ask first is off')+'</button><span class="sub grow">On: maths cards not yet tried here are asked in Review, and only the ones missed go to Learn. Right for cards already met in Anki. Off: every new card is taught first, as English and French always are.</span></div><div class="row"><button class="btn sm'+(s.noTyping?' ghost':'')+'" data-act="notype" aria-pressed="'+!s.noTyping+'">'+(s.noTyping?'Typed answers are off':'Typed answers are on')+'</button><span class="sub grow">For maths sessions. On: each answer is typed as well as written, and marked straight away. Off: everything is marked from the photos.</span></div></div><div class="card stack"><h3>Change the PIN</h3><div><label for="pin1">New PIN</label><input id="pin1" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div><button class="btn sm" data-act="setpin">Save PIN</button><p class="sub" id="pinmsg"></p></div>'+credits()+'<p class="sub">Version '+VERSION+'</p>'}
+  return look+(day?'<div class="card stack"><h2>Each day</h2><p class="sub">Reviews come first, then new ones if there is time. Reviews that do not fit wait until tomorrow.</p>'+day+'</div>':'')+'<div class="card stack"><div><label for="learnSize">New cards in one Learn set</label>'+sel('learnSize',s.learnSize,[3,5,8,10])+'</div><div><label for="reviewCap">Most cards in one Review</label>'+sel('reviewCap',s.reviewCap,[15,20,30,40,60])+'</div><div><label for="checkSize">Cards in one Review of cards not tried here yet</label>'+sel('checkSize',s.checkSize,[10,20,30])+'</div><div class="row"><button class="btn sm'+(s.seenBefore?'':' ghost')+'" data-act="seen" aria-pressed="'+s.seenBefore+'">'+(s.seenBefore?'Ask first is on':'Ask first is off')+'</button><span class="sub grow">On: maths cards not yet tried here are asked in Review, and only the ones missed go to Learn. Right for cards already met in Anki. Off: every new card is taught first, as English and French always are.</span></div><div class="row"><button class="btn sm'+(s.noTyping?' ghost':'')+'" data-act="notype" aria-pressed="'+!s.noTyping+'">'+(s.noTyping?'Typed answers are off':'Typed answers are on')+'</button><span class="sub grow">For maths sessions. On: each answer is typed as well as written, and marked straight away. Off: everything is marked from the photos.</span></div></div><div class="card stack"><h3>Change the PIN</h3><div><label for="pin1">New PIN</label><input id="pin1" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div><button class="btn sm" data-act="setpin">Save PIN</button><p class="sub" id="pinmsg"></p></div>'+credits()+'<p class="sub">Version '+VERSION+'</p>'}
 var LICENCE={'by':['CC BY 2.0','https://creativecommons.org/licenses/by/2.0/'],'by-sa':['CC BY-SA 2.0','https://creativecommons.org/licenses/by-sa/2.0/'],'apache-2.0':['Apache 2.0','https://www.apache.org/licenses/LICENSE-2.0'],'cc0':['CC0','https://creativecommons.org/publicdomain/zero/1.0/']};
 function credits(){var all=[];Object.keys(PACKS).forEach(function(f){all=all.concat(PACKS[f].credits||[])});if(!all.length)return '';
   return '<h3>Picture credits</h3><p class="sub">Made smaller to fit. Every other picture was drawn for these cards.</p><div class="list">'+all.map(function(x){var l=LICENCE[x.license]||[x.license,''];
@@ -1588,6 +1626,7 @@ app.addEventListener('click',function(e){
   else if(a==='adduser'){var nm=((document.getElementById('newuser')||{}).value||'').trim();if(!nm)return;var nid=nm.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'user';while(user(nid))nid+='-'+rnd(10);var fp0=feedPerson(nid),ls=fp0?Object.keys(fp0.subjects||{}).filter(function(k){return (fp0.subjects[k].packs||[]).length}):[];S.users.push({id:nid,name:nm,subjects:ls.length?ls:['maths']});recheck(nid);save();render()}
   else if(a==='deluser'){if(parent.armed!=='del-'+id){parent.armed='del-'+id;render();return}parent.armed='';S.users=S.users.filter(function(u){return u.id!==id});delete S.prog[id];if(S.mag)delete S.mag[id];if(S.sess)delete S.sess[id];recheck(id);save();render()}
   else if(a==='togsub'){var u=user(b.dataset.u),ix=u.subjects.indexOf(id),hk='hide-'+u.id+'/'+id;if(ix>=0){if(parent.armed!==hk){parent.armed=hk;render();return}if(u.subjects.length>1)u.subjects.splice(ix,1)}else u.subjects.push(id);parent.armed='';save();render()}
+  else if(a==='swapday'){var sk=b.dataset.k,sd=swapDays(sk.split('/')[0],sk.split('/')[1]).slice(),dn=+b.dataset.id,sx=sd.indexOf(dn);if(sx<0)sd.push(dn);else sd.splice(sx,1);(S.settings.swap||(S.settings.swap={}))[sk]=sd;save();render()}
   else if(a==='addsub'){var sn=((document.getElementById('newsub')||{}).value||'').trim();if(!sn)return;var sid='x-'+sn.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');if(!S.custom[sid]&&!CATALOGUE[sid])S.custom[sid]={name:sn};save();render()}
   else if(a==='seen'){S.settings.seenBefore=!S.settings.seenBefore;save();render()}
   else if(a==='synctest')connect()
