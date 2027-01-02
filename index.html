@@ -146,7 +146,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 <script>
 (function(){
 'use strict';
-var KEY='studyapp.v1', VERSION='1.6.1 (1 Jan 2027)';
+var KEY='studyapp.v1', VERSION='1.6.2 (2 Jan 2027)';
 var app=document.getElementById('app');
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function pad2(n){return String(n).padStart(2,'0')}
@@ -265,10 +265,17 @@ function neutralIds(){
     if(S.prog[old]){S.prog[id]=S.prog[old];delete S.prog[old]}
     S.feedSeen[id]=S.feedSeen[old];delete S.feedSeen[old]});
   S.ids=2;return true}
+/* Until 1.6.2 one stray tap on the Parent page hid a subject. Once per device, bring back those with cards. */
+function unhide(){
+  if(!FEED||S.unhid)return false;
+  S.users.forEach(function(u){var fp=FEED.people[u.id],seen=S.feedSeen[u.id]||[];if(fp)Object.keys(fp.subjects||{}).forEach(function(sid){
+    if(seen.indexOf(sid)>=0&&u.subjects.indexOf(sid)<0&&cardsFor(u.id,sid).length)u.subjects.push(sid)})});
+  return S.unhid=true}
 /* People and subjects that arrive through the feed are added once; a parent's later removal stands. */
 function applyFeed(){
   var ch=false;if(!S.feedSeen){S.feedSeen={};ch=true}
   if(neutralIds())ch=true;
+  if(unhide())ch=true;
   if(FEED)Object.keys(FEED.people).forEach(function(pid){
     var fp=FEED.people[pid],subs=fp.subjects||{},seen=S.feedSeen[pid]||(S.feedSeen[pid]=[]),have=user(pid);
     /* the label comes from the feed, so a new one shows without touching the id or the progress under it */
@@ -307,6 +314,11 @@ function grade(u,sid,c,ok,ms,mode){
   if(st[c.id])st[c.id].t=Date.now();
 }
 function waiting(c){return c.from&&c.from>today()} /* not released yet */
+/* the day a course that has not begun will start, or '' */
+function startsOn(u,sid){var cs=cardsFor(u,sid);return cs.length&&cs.every(waiting)?cs.map(function(c){return c.from}).sort()[0]:''}
+function longDay(s){var p=s.split('-').map(Number);return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}
+/* always in the same order, however they were added */
+function inOrder(list){var all=allSubjects();return list.slice().sort(function(a,b){return all.indexOf(a)-all.indexOf(b)})}
 function counts(u,sid,pk){
   var st=P(u,sid).cards,t=today(),o={due:0,learn:0,unseen:0,known:0,total:0};
   cardsFor(u,sid,pk).forEach(function(c){var x=st[c.id];if(!x&&waiting(c))return;o.total++;
@@ -381,14 +393,15 @@ function viewWho(){
 function viewSubjects(){
   var u=user(V.u);if(!u)return viewWho();
   var h=top(u.name,'who')+'<div class="stack"><p class="sub">Pick a subject.</p><div class="tiles">';
-  u.subjects.forEach(function(s){var c=counts(u.id,s),has=c.total>0||speedOn(u.id,s)||(s==='magpie'&&!!PACKS[magFile(u.id)]);
-    h+='<button class="tile'+(has?'':' soon')+'" data-act="subject" data-id="'+esc(s)+'"><b>'+esc(subjName(s))+'</b><small>'+(has?(s==='magpie'&&!c.total?'Collect words from your books':c.due+' to review · '+c.known+' of '+c.total+' known'):'No cards yet')+'</small></button>'});
+  inOrder(u.subjects).forEach(function(s){var c=counts(u.id,s),on=startsOn(u.id,s),has=c.total>0||speedOn(u.id,s)||(s==='magpie'&&!!PACKS[magFile(u.id)]);
+    h+='<button class="tile'+(has?'':' soon')+'" data-act="subject" data-id="'+esc(s)+'"><b>'+esc(subjName(s))+'</b><small>'+(has?(s==='magpie'&&!c.total?'Collect words from your books':c.due+' to review · '+c.known+' of '+c.total+' known'):on?'Starts '+longDay(on):'No cards yet')+'</small></button>'});
   h+='</div></div>';return h}
 
 function viewSubject(){
   if(V.sid==='magpie')return viewMagpie();
   var u=user(V.u),sid=V.sid,ls=lists(V.u,sid),pk=picked(V.u,sid),c=counts(V.u,sid,pk),p=P(V.u,sid),spd=speedOn(V.u,sid);
   var h=top(subjName(sid),'subjects',u.name)+'<div class="stack">'+warn();
+  var on=startsOn(V.u,sid);if(on&&!c.total&&!spd)return h+'<div class="card"><h2>Starts '+longDay(on)+'</h2><p class="sub" style="margin-top:8px">The first cards appear here that day.</p></div></div>';
   if(!c.total&&!spd){h+='<div class="card"><h2>No cards yet</h2><p class="sub" style="margin-top:8px">'+(feedPerson(V.u)?'Cards for this subject have not been built yet.':'Cards for this subject have not been added. They are on the plan.')+'</p></div></div>';return h}
   var main=c.due?'review':(c.learn?'learn':(c.unseen?'check':''));
   function mode(act,n,title,sub){return '<button class="mode'+(main===act?' main':'')+'" data-act="start" data-mode="'+act+'"'+(n?'':' disabled')+'><span class="n">'+n+'</span><span><b>'+title+'</b><small>'+sub+'</small></span><span class="go">›</span></button>'}
@@ -671,10 +684,10 @@ function parentProgress(){
   return h}
 function parentPeople(){
   var h='<h2>People</h2><div class="list">';
-  S.users.forEach(function(u){h+='<div><div class="grow"><b>'+esc(u.name)+'</b><br><span class="sub">'+u.subjects.map(function(x){return esc(subjName(x))}).join(', ')+'<br>'+feedNote(u)+'</span></div>';
-    allSubjects().forEach(function(sid){var on=u.subjects.indexOf(sid)>=0;h+='<button class="btn sm'+(on?'':' ghost')+'" data-act="togsub" data-u="'+esc(u.id)+'" data-id="'+esc(sid)+'" aria-pressed="'+on+'">'+esc(subjName(sid))+'</button>'});
-    h+='<button class="btn sm danger" data-act="deluser" data-id="'+esc(u.id)+'">'+(parent.armed==='del-'+u.id?'Tap again to remove':'Remove')+'</button></div>'});
-  h+='</div><div class="card stack"><h3>Add a person</h3><div><label for="newuser">Name</label><input id="newuser" type="text" maxlength="24" autocomplete="off"></div><button class="btn sm" data-act="adduser">Add person</button></div>';
+  S.users.forEach(function(u){h+='<div><div class="grow"><b>'+esc(u.name)+'</b><br><span class="sub">'+feedNote(u)+'</span></div><button class="btn sm danger" data-act="deluser" data-id="'+esc(u.id)+'">'+(parent.armed==='del-'+u.id?'Tap again to remove':'Remove')+'</button></div>';
+    allSubjects().forEach(function(sid){var on=u.subjects.indexOf(sid)>=0,last=on&&u.subjects.length<2;
+      h+='<div><div class="grow">'+esc(subjName(sid))+'<br><span class="sub">'+(on?'Showing':'Hidden')+'</span></div><button class="btn sm ghost" data-act="togsub" data-u="'+esc(u.id)+'" data-id="'+esc(sid)+'" aria-label="'+(on?'Hide ':'Show ')+esc(subjName(sid))+'"'+(last?' disabled':'')+'>'+(on?(parent.armed==='hide-'+u.id+'/'+sid?'Tap again to hide':'Hide'):'Show')+'</button></div>'})});
+  h+='</div><p class="sub">Hiding a subject keeps its cards and results. Tap Show to bring it back.</p><div class="card stack"><h3>Add a person</h3><div><label for="newuser">Name</label><input id="newuser" type="text" maxlength="24" autocomplete="off"></div><button class="btn sm" data-act="adduser">Add person</button></div>';
   h+='<div class="card stack"><h3>Add a subject</h3><p class="sub">Each person’s cards come from their own set, so two people can both have Maths with different cards. A subject shows “No cards yet” until its cards have been built. You can also name your own.</p><div><label for="newsub">Subject name</label><input id="newsub" type="text" maxlength="30" autocomplete="off"></div><button class="btn sm" data-act="addsub">Add subject</button></div>';
   return h}
 function parentSettings(){
@@ -886,7 +899,7 @@ app.addEventListener('click',function(e){
   var ob=e.target.closest('[data-opt]');if(ob&&ses&&!ses.ans){var c=ses.queue[ses.i].c;if(c.kind==='yn')submit(ob.dataset.opt);else{var i=+ob.dataset.opt;submit(ses.opts[i]);if(ses&&ses.ans){ses.ans.given=i;render()}}return}
   var b=e.target.closest('[data-act]');if(!b||b.disabled)return;var a=b.dataset.act,id=b.dataset.id;
   if(/^(subjects?|start|who)$/.test(a))magNote='';
-  if(a!=='deluser'&&a!=='restore'&&a!=='syncoff')parent.armed='';
+  if(a!=='deluser'&&a!=='restore'&&a!=='syncoff'&&a!=='togsub')parent.armed='';
   if(a==='who'){ses=null;sp=null;parent.unlocked=false;go('who')}
   else if(a==='user')go('subjects',{u:id})
   else if(a==='subjects')go('subjects',{u:V.u})
@@ -908,7 +921,7 @@ app.addEventListener('click',function(e){
   else if(a==='unlock'){var w=(document.getElementById('pin2')||{}).value||'';if(w===S.settings.pin){parent.unlocked=true;render()}else msg('pinmsg','That PIN does not match.')}
   else if(a==='adduser'){var nm=((document.getElementById('newuser')||{}).value||'').trim();if(!nm)return;var nid=nm.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'user';while(user(nid))nid+='-'+rnd(10);var fp0=feedPerson(nid),ls=fp0?Object.keys(fp0.subjects||{}).filter(function(k){return (fp0.subjects[k].packs||[]).length}):[];S.users.push({id:nid,name:nm,subjects:ls.length?ls:['maths']});recheck(nid);save();render()}
   else if(a==='deluser'){if(parent.armed!=='del-'+id){parent.armed='del-'+id;render();return}parent.armed='';S.users=S.users.filter(function(u){return u.id!==id});delete S.prog[id];if(S.mag)delete S.mag[id];recheck(id);save();render()}
-  else if(a==='togsub'){var u=user(b.dataset.u),ix=u.subjects.indexOf(id);if(ix>=0){if(u.subjects.length>1)u.subjects.splice(ix,1)}else u.subjects.push(id);save();render()}
+  else if(a==='togsub'){var u=user(b.dataset.u),ix=u.subjects.indexOf(id),hk='hide-'+u.id+'/'+id;if(ix>=0){if(parent.armed!==hk){parent.armed=hk;render();return}if(u.subjects.length>1)u.subjects.splice(ix,1)}else u.subjects.push(id);parent.armed='';save();render()}
   else if(a==='addsub'){var sn=((document.getElementById('newsub')||{}).value||'').trim();if(!sn)return;var sid='x-'+sn.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');if(!S.custom[sid]&&!CATALOGUE[sid])S.custom[sid]={name:sn};save();render()}
   else if(a==='seen'){S.settings.seenBefore=!S.settings.seenBefore;save();render()}
   else if(a==='synctest')connect()
