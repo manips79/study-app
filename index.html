@@ -185,6 +185,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 :root[data-look="squish"][data-theme="dark"] .tile{background:var(--panel)}
 [data-look="squish"] .tiles{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
 [data-look="squish"] .card.today{position:relative;padding-right:128px}
+[data-look="squish"] .card.today:has(>.pq){min-height:128px}
 [data-look="squish"] .card.today>.pq{position:absolute;right:14px;top:12px;width:104px;height:104px}
 [data-look="squish"] .bar{height:14px;overflow:visible;position:relative;margin-right:14px}
 [data-look="squish"] .bar .pq{position:absolute;width:40px;height:40px;top:-15px;margin-left:-20px}
@@ -243,7 +244,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 <script>
 (function(){
 'use strict';
-var KEY='studyapp.v1', VERSION='1.13 (2 Jan 2027)';
+var KEY='studyapp.v1', VERSION='1.14 (3 Jan 2027)';
 var app=document.getElementById('app');
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function pad2(n){return String(n).padStart(2,'0')}
@@ -946,7 +947,7 @@ function viewHelp(){
     +d('What the words mean','<ul class="how"><li><b>Learn</b> is for new words and cards, and maths cards you missed. The app shows you the answer first, then asks you.</li><li><b>Review</b> is for cards you have done before, here or in Anki. Nothing is explained first. They come back just before you would forget them.</li><li><b>Speed round</b> is ten quick maths questions against the clock. It is extra.</li></ul>')
     +(fun()?d('Stickers','<p class="sub" style="margin-top:8px">You get a sticker each time you finish a session. To see them, and how much you have learned, tap <b>My stickers and progress</b> above your subjects. Tap your buddy to squish it.</p>'):'')
     +d('Adding a word to Magpie',MAGHOW)
-    +(V.from&&V.from.u&&sessIds(V.from.u).length?d('Maths and violin sessions','<p class="sub" style="margin-top:8px">A new one appears above your subjects. For maths, get the printed answer sheet first. Tap Start session when you begin and End session when you stop, so your time is kept. Write your working in the space with the same number as the question, then photograph each page at the end. It tells you every step.</p>'):'')
+    +(V.from&&V.from.u&&sessIds(V.from.u).length?d('Longer sessions','<p class="sub" style="margin-top:8px">A new one appears above your subjects. If it has an answer sheet, print that first. Tap Start session when you begin and End session when you stop, so your time is kept. Write your working in the space with the same number as the question, then photograph each page at the end. It tells you every step.</p>'):'')
     +d('If you are stuck','<ul class="how"><li>Don’t know the answer? Have a guess, or tap <b>I don’t know</b> if you see it. Wrong answers help the app choose what to teach you.</li><li>Need to stop? Tap <b>×</b>. Your answers are saved.</li><li>No internet? Carry on. Everything still works.</li><li>Something looks wrong? Show a parent.</li></ul>')
     +d('For parents','<p class="sub" style="margin-top:8px">Tap <b>Parent</b> on the first screen. <b>Progress</b> shows how it is going. <b>Settings</b> changes how many minutes and how many new words each subject has a day. <b>People and subjects</b> shows or hides a subject.</p>')+'</div>'}
 function viewMagpie(){
@@ -1055,7 +1056,8 @@ function magAct(a,id,b){
    on a printed answer sheet, and each page is photographed at the end. Violin: a practice list to tap through.
    Files, in the private store only: sessions/<person>/<id>/ holds
      session.json   {v, id, kind, code, title, made, minutes, need, intro, typed, open, sheet:{pages:[{n, q:[part ids]}]}, media,
-                     questions:[{n, q, img, alt, marks, parts:[{id, q, pre, post, accept, any, words, choose, mark, show, how}]}]}
+                     questions:[{n, q, img, alt, marks, parts:[{id, q, pre, post, accept, any, words, choose, mark, show, how, top: area, showImg, showAlt}]}]}
+                    or, for theory, the same, where sheet is left out if nothing is written on paper, and video:{url, title, minutes} may come first
                     or, for violin, items:[{id, what, how, minutes, area, speed:{note, from, to, step}, bars:[first, last], ask:[{id, q, choose}], record:{what, max}, img, alt}], ask
      answers.json   written here once it is sent: {sent, t0: Start, end: End session, secs: time on the work, areas: what it covered and
                      how it went (see areasOf), q:{question: seconds}, typed:{part: {a, r, t}},
@@ -1071,21 +1073,23 @@ function magAct(a,id,b){
 var SIDX={}, CUR=null, shotAt=null, sessSave=0, SYMS=['/',':','−','√','²',',','(',')'], PAUSE=6e5, VPAUSE=12e5;
 function SR(u,id){var a=S.sess||(S.sess={}),b=a[u]||(a[u]={});return b[id]||(b[id]={typed:{},pages:{},did:{},recs:{},ask:{},q:{}})}
 function sessRec(u,id){return ((S.sess||{})[u]||{})[id]||null}
-function sessIds(u){return Object.keys(SIDX[u]||{}).filter(function(id){return !(SIDX[u][id].open>today())}).sort(function(a,b){var x=SIDX[u][a],y=SIDX[u][b];return x.made<y.made?1:x.made>y.made?-1:a<b?1:-1})}
+function sessIds(u){return Object.keys(SIDX[u]||{}).filter(function(id){return !(SIDX[u][id].open>today())}).sort(function(a,b){var x=SIDX[u][a],y=SIDX[u][b];return x.made<y.made?1:x.made>y.made?-1:a<b?-1:1})}
 /* pages to photograph again: Claude could not read them, or the photo was lost before it was sent */
 function retakes(u,id){var r=sessRec(u,id),m=(SIDX[u][id]||{}).m,o=[];if(!r||!r.sent)return o;
   Object.keys(r.pages).forEach(function(n){var p=r.pages[n],w=m&&m.retake&&m.retake[n];if(p.lost)o.push({n:n,why:'The photo did not reach us.'});else if(w&&w.f===p.f)o.push({n:n,why:w.why||'It was hard to read.'})});return o}
 function sessState(u,id){var r=sessRec(u,id);
   if(!r||!r.sent)return r&&r.t0?'part':'new';if(retakes(u,id).length)return 'retake';return 'done'}
 function sessTouch(u,id){M.sess[u+'/'+id]=1;saveM();save()}
-function sessKind(x){return x.kind==='violin'?'Violin':'Maths'}
-function sessArt(x){return palFor(x.kind==='violin'?'music':'maths')}
+var SKINDS={violin:'Violin',theory:'Music theory',maths:'Maths'};
+function sessKind(x){return SKINDS[x.kind]||'Maths'}
+function sessSub(x){return SKINDS[x.kind]&&x.kind!=='maths'?'music':'maths'}
+function sessArt(x){return palFor(sessSub(x))}
 function sessBtn(u,id){var x=SIDX[u][id],st=sessState(u,id),r=retakes(u,id);
   var line={'new':'About '+x.minutes+' minutes'+(x.code?' · you need answer sheet '+esc(x.code):''),part:(sessRec(u,id)||{}).end?'Ended, but not sent yet. Tap to finish':'Started. Tap to carry on or end it',retake:(r.length===1?'Page '+r[0].n+' needs':r.length+' pages need')+' another photo',done:'Done ✓'}[st];
-  return '<button class="mode'+(st==='done'?'':' main')+'" data-act="sessopen" data-id="'+esc(id)+'"><span class="n">'+(fun()?art(sessArt(x),'',' style="width:48px;height:48px;margin:0 auto"'):x.kind==='violin'?'♪':'✎')+'</span><span><b>'+(x.made===today()&&st!=='done'?'Today’s '+sessKind(x).toLowerCase()+' session':sessKind(x)+' session')+': '+esc(x.title)+'</b><small>'+line+'</small></span><span class="go">›</span></button>'}
+  return '<button class="mode'+(st==='done'?'':' main')+'" data-act="sessopen" data-id="'+esc(id)+'"><span class="n">'+(fun()?art(sessArt(x),'',' style="width:48px;height:48px;margin:0 auto"'):sessSub(x)==='music'?'♪':'✎')+'</span><span><b>'+(x.made===today()&&st!=='done'?'Today’s '+sessKind(x).toLowerCase()+' session':sessKind(x)+' session')+': '+esc(x.title)+'</b><small>'+line+'</small></span><span class="go">›</span></button>'}
 function sessHome(u,top){var ids=sessIds(u),now=ids.filter(function(i){return sessState(u,i)!=='done'});
-  if(top)return now.slice(-3).map(function(i){return sessBtn(u,i)}).join('');
-  return ids.length>now.length?'<button class="mode" data-act="sesslist"><span class="n">'+ids.length+'</span><span><b>My sessions</b><small>Look back at your longer maths and violin sessions.</small></span><span class="go">›</span></button>':''}
+  if(top)return now.slice(0,5).map(function(i){return sessBtn(u,i)}).join('');
+  return ids.length>now.length?'<button class="mode" data-act="sesslist"><span class="n">'+ids.length+'</span><span><b>My sessions</b><small>Look back at your longer sessions.</small></span><span class="go">›</span></button>':''}
 function viewSessList(){return top('My sessions','subjects')+'<div class="stack">'+sessIds(V.u).map(function(i){return sessBtn(V.u,i)}).join('')+'</div>'}
 
 async function openSess(u,id){var j=null;try{j=await storeGet('sess-'+u+'~'+id+'.json')}catch(e){}
@@ -1093,13 +1097,14 @@ async function openSess(u,id){var j=null;try{j=await storeGet('sess-'+u+'~'+id+'
   CUR={u:u,id:id,s:j,pdf:null};shotAt=null;aud=null;var me=CUR;storeBlob(sheetName(u,id)).then(function(b){if(b&&CUR===me){me.pdf=new File([b],'Answer sheet '+(j.code||'')+'.pdf',{type:'application/pdf'});if(V.name==='sess')render()}}).catch(function(){});var st=sessState(u,id);
   go(st==='done'||st==='retake'?'sessres':(sessRec(u,id)||{}).end?'sessend':'sess',{u:u})}
 function parts(){return [].concat.apply([],CUR.s.questions.map(function(q){return q.parts}))}
-function pageOf(id){var ps=CUR.s.sheet.pages;for(var i=0;i<ps.length;i++)if(ps[i].q.indexOf(id)>=0)return ps[i].n;return ps[0].n}
+function pageOf(id){var ps=pages();for(var i=0;i<ps.length;i++)if(ps[i].q.indexOf(id)>=0)return ps[i].n;return CUR.s.kind==='theory'?0:ps[0].n}
+function pages(){return CUR.s.sheet?CUR.s.sheet.pages:[]}
 function typing(p){return p.mark!==false&&CUR.s.typed!==false&&!S.settings.noTyping}
 function rec(){return SR(CUR.u,CUR.id)}
 /* Time on the work, from Start session to End session, paper included. Each tap adds the time since the last one. A long gap
    counts up to PAUSE (VPAUSE for violin, where she plays without touching the iPad), and over an hour counts nothing, so
    forgetting to end a session cannot spoil its time. r.last is saved, so closing the app in the middle loses nothing. */
-function sessGap(r,back){var t=Date.now(),g=Math.max(0,t-(r.last||t)),top=CUR.s.kind==='violin'?VPAUSE:PAUSE;r.last=t;return (g>36e5||(back&&g>top)?0:Math.min(g,top))/1000}
+function sessGap(r,back){var t=Date.now(),g=Math.max(0,t-(r.last||t)),top=CUR.s.kind==='violin'?VPAUSE:PAUSE+(CUR.s.video?CUR.s.video.minutes*6e4:0);r.last=t;return (g>36e5||(back&&g>top)?0:Math.min(g,top))/1000}
 function sessClock(){if(!CUR||!/^sess(q|vio)$/.test(V.name))return;var r=rec();if(r.sent||r.end)return;
   var d=sessGap(r);r.secs=(r.secs||0)+d;if(V.name==='sessq'){var n=CUR.s.questions[r.i||0].n;r.q[n]=(r.q[n]||0)+d}
   clearTimeout(sessSave);sessSave=setTimeout(keepSess,500)}
@@ -1111,7 +1116,7 @@ function areasOf(s,r){var o=[],at={},get=function(a){return at[a]||(o.push(at[a]
   else s.questions.forEach(function(q){q.parts.forEach(function(p){var v=r.typed[p.id]||{},k=get(p.top||'Other');k.of++;k.secs=Math.round(((k.secs||0)+(r.q[q.n]||0)/q.parts.length)*10)/10;
     if(v.r){k.marked=(k.marked||0)+1;k.right=(k.right||0)+(v.r==='right'?1:0)}if(v.a)k.did++})});
   return o}
-function areaText(k){return k.marked?(k.right||0)+' of '+k.marked+' right':k.speeds?'steady at '+k.speeds.map(function(x){return x.s}).join(', '):k.did+' of '+k.of+' done'}
+function areaText(k){return k.marked?(k.right||0)+' of '+k.marked+' right':k.speeds?'steady at '+k.speeds.map(function(x){return x.s}).join(', '):k.secs===undefined?k.did+' of '+k.of+' done':'on paper'}
 function keepSess(){clearTimeout(sessSave);sessSave=0;save()}
 document.addEventListener('pointerdown',sessClock,true);
 window.addEventListener('pagehide',function(){if(sessSave)keepSess()});
@@ -1123,10 +1128,12 @@ function sform(s,any){s=String(s).normalize('NFC').toLowerCase().replace(/[−�
   return s.replace(/(\d)\s+(\d+\s*\/\s*\d)/g,'$1&$2').replace(/\s+/g,'').replace(/\.$/,'')}
 function sval(s){var m;if(/^-?(\d+\.?\d*|\.\d+)$/.test(s))return parseFloat(s);
   if((m=s.match(/^(-?)(?:(\d+)&)?(\d+)\/(\d+)$/))&&+m[4])return (m[1]?-1:1)*((+m[2]||0)+m[3]/m[4]);return null}
+/* F#, F♯ and F sharp are one answer, and so are Bb, B♭ and B flat */
+function noteText(s){return tidy(s).replace(/\b([a-g]) ?(bb|♭♭|𝄫)(?![a-z])/g,'$1 flat flat').replace(/\b([a-g])(?:b| ?♭)(?![a-z])/g,'$1 flat').replace(/\b([a-g]) ?(##|♯♯|𝄪)/g,'$1 sharp sharp').replace(/\b([a-g]) ?[#♯]/g,'$1 sharp').replace(/\b([a-g])(sharp|flat)\b/g,'$1 $2').replace(/\bdouble (sharp|flat)\b/g,'$1 $1').replace(/\s+/g,' ').trim()}
 function checkPart(p,given){
   if(!String(given||'').trim())return 'blank';
   if(p.choose)return p.accept.indexOf(String(given).trim().toUpperCase())>=0?'right':'wrong';
-  if(p.words){var w=tidy(given);return p.accept.some(function(a){return tidy(a)===w})?'right':'wrong'}
+  if(p.words){var w=noteText(given);return p.accept.some(function(a){return noteText(a)===w})?'right':'wrong'}
   var strip=function(s){[p.post,p.post&&p.post.replace(/²/g,'2').replace(/³/g,'3'),p.pre].forEach(function(x,i){x=x?sform(x):'';if(!x)return;if(i<2&&s.length>x.length&&s.slice(-x.length)===x)s=s.slice(0,-x.length);else if(i===2&&s.indexOf(x)===0)s=s.slice(x.length)});return s};
   var list=function(s){return p.any?sform(s,true).split(/,|and/).filter(Boolean).map(strip):[strip(sform(s))]};
   var same=function(a,b,loose){if(a===b)return true;var x=sval(a),y=sval(b);if(x===null||y===null)return false;return Math.abs(x-y)<1e-9&&(loose||(a.indexOf('/')<0&&b.indexOf('/')<0))};
@@ -1135,22 +1142,25 @@ function checkPart(p,given){
   return hit(false)?'right':hit(true)?'form':'wrong'}
 
 function viewSess(){
-  if(!CUR)return viewSubjects();var s=CUR.s,r=sessRec(CUR.u,CUR.id),vio=s.kind==='violin',n=vio?0:s.sheet.pages.length,li=function(x){return '<li>'+x+'</li>'};
-  var need=s.need||(vio?[]:['Answer sheet '+s.code+' ('+many(n,'page')+')','Pencil and rubber']);
+  if(!CUR)return viewSubjects();var s=CUR.s,r=sessRec(CUR.u,CUR.id),vio=s.kind==='violin',n=pages().length,li=function(x){return '<li>'+x+'</li>'};
+  var need=s.need||(n?['Answer sheet '+s.code+' ('+many(n,'page')+')','Pencil and rubber']:[]);
   return top(sessKind(s)+' session','subjects','About '+s.minutes+' minutes')+'<div class="stack"><div class="card today stack">'+(fun()?art(sessArt(s)):'')+'<h2>'+esc(s.title)+'</h2>'+(s.focus?'<p class="sub">Mostly about: '+esc(s.focus)+'</p>':'')+(s.intro?'<p>'+esc(s.intro)+'</p>':'')
     +(need.length?'<div><h3>You need</h3><ul class="how">'+need.map(function(x){return li(esc(x))}).join('')+'</ul></div>':'')+'</div>'
-    +(vio?'':'<div class="card stack"><h2>First, the answer sheet</h2>'+(CUR.pdf?'<p class="sub">Tap the button, choose <b>Print</b>, pick the printer, then print on both sides.</p><button class="btn ghost" data-act="sessprint">Print answer sheet</button>':'<p class="sub">The sheet to print has not arrived on this iPad yet.</p>')+'<p class="sub center" id="sessmsg" role="status"></p></div>')
+    +(!n?'':'<div class="card stack"><h2>First, the answer sheet</h2>'+(CUR.pdf?'<p class="sub">Tap the button, choose <b>Print</b>, pick the printer, then print on both sides.</p><button class="btn ghost" data-act="sessprint">Print answer sheet</button>':'<p class="sub">The sheet to print has not arrived on this iPad yet.</p>')+'<p class="sub center" id="sessmsg" role="status"></p></div>')
     +'<div class="card"><h2>What to do</h2><ol class="how">'+(vio?li('Play each thing on the list.')+li('Tap what you did, the fastest speed that stayed steady, and the hardest bar.')+(s.items.some(function(x){return x.record})?li('Where it asks for a recording, tap <b>Record</b> and play. The iPad may ask to use the microphone: tap <b>Allow</b>.'):'')+li('Tap <b>End session</b> when you stop.')
+      :s.kind==='theory'?(s.video?li('Watch the short video. It opens from the first question; come back here when it ends.'):'')+li('Read each question, then type or tap your answer.')+(n?li('Where it says so, write on the sheet instead, in the space with <b>the same number</b>.')+li('At the end, take a photo of each page. Only the page, please: no faces and no names.'):'')
       :li('Read each question here.')+li('Write your working on the sheet, in the space with <b>the same number</b>. Show every step.')+li('Write the answer in its box'+(s.typed!==false&&!S.settings.noTyping?', and type it here too':'')+'.')+li('At the end, take a photo of each page. Only the page, please: no faces and no names.'))+'</ol></div>'
-    +'<button class="btn" data-act="sessgo">'+(r&&r.t0?'Carry on':'Start session')+'</button>'+(r&&r.t0?'<button class="btn ghost" data-act="sessend">End session</button>':'')+'<p class="sub center">'+(r&&r.t0?mins(r.secs||0)+' so far. ':vio?'':'Print the sheet before you start. ')+'You can stop and come back. Your answers and your time are kept.</p></div>'}
+    +'<button class="btn" data-act="sessgo">'+(r&&r.t0?'Carry on':'Start session')+'</button>'+(r&&r.t0?'<button class="btn ghost" data-act="sessend">End session</button>':'')+'<p class="sub center">'+(r&&r.t0?mins(r.secs||0)+' so far. ':n?'Print the sheet before you start. ':'')+'You can stop and come back. Your answers and your time are kept.</p></div>'}
 function viewSessQ(){
-  if(!CUR)return viewSubjects();var s=CUR.s,r=rec(),i=Math.min(r.i||0,s.questions.length-1),q=s.questions[i],last=i===s.questions.length-1,pct=Math.round(100*i/s.questions.length),any=q.parts.some(typing);
+  if(!CUR)return viewSubjects();var s=CUR.s,r=rec(),i=Math.min(r.i||0,s.questions.length-1),q=s.questions[i],last=i===s.questions.length-1,pct=Math.round(100*i/s.questions.length);
   var h='<div class="top"><button class="back" data-act="sessstop" aria-label="Stop">×</button><div class="bar"><i style="width:'+pct+'%"></i>'+(fun()?art(buddy(CUR.u),'',' style="left:'+pct+'%"'):'')+'</div><span class="chip">'+(i+1)+' of '+s.questions.length+'</span></div><div class="stack"><div class="card stack"><p class="tag" style="margin:0">Question '+esc(q.n)+(q.marks?' · '+many(q.marks,'mark'):'')+'</p>'
+    +(i===0&&s.video&&/^https:\/\/(www\.youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}$/.test(s.video.url)?'<div class="stack"><p><b>Watch first:</b> '+esc(s.video.title)+', about '+many(s.video.minutes,'minute')+'. Then come back here.</p><a class="btn sm ghost" style="align-self:flex-start;text-decoration:none" target="_blank" rel="noopener noreferrer" href="'+esc(s.video.url)+'">Open the video</a></div>':'')
     +'<div class="q long">'+q.q+'</div>'+(q.img&&s.media&&s.media[q.img]?'<img class="fig" alt="'+esc(q.alt||'Diagram')+'" src="'+esc(s.media[q.img])+'">':'');
   q.parts.forEach(function(p){var t=r.typed[p.id];
-    h+='<div class="part">'+(p.q?'<div class="q long"><b>'+esc(p.id)+'</b>&ensp;'+p.q+'</div>':'')+'<p class="where">✎ Work it out on <b>page '+pageOf(p.id)+'</b>, space <b>'+esc(p.id)+'</b></p>'
+    h+='<div class="part">'+(p.q?'<div class="q long"><b>'+esc(p.id)+'</b>&ensp;'+p.q+'</div>':'')+(pageOf(p.id)?'<p class="where">✎ '+(s.kind==='theory'&&p.mark===false?'Write it':'Work it out')+' on <b>page '+pageOf(p.id)+'</b>, space <b>'+esc(p.id)+'</b></p>':'')
       +(typing(p)&&p.choose?'<div class="pickl" role="group" aria-label="Your answer to '+esc(p.id)+'">'+p.choose.split('').map(function(x){var on=t&&t.a===x;return '<button class="btn'+(on?'':' ghost')+'" data-act="sesspick" data-id="'+esc(p.id)+'" data-n="'+x+'" aria-pressed="'+!!on+'">'+x+'</button>'}).join('')+'</div>':typing(p)?'<label for="s-'+esc(p.id)+'">Your answer'+(q.parts.length>1?' to '+esc(p.id):'')+'</label><div class="sline">'+(p.pre?'<span>'+esc(p.pre)+'</span>':'')+'<input class="sa" id="s-'+esc(p.id)+'" data-part="'+esc(p.id)+'" type="text" maxlength="80"'+(p.words?'':' inputmode="decimal"')+' autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" value="'+esc(t?t.a:'')+'">'+(p.post?'<span>'+esc(p.post)+'</span>':'')+'</div>':'')+'</div>'});
-  h+=(any&&q.parts.some(function(p){return typing(p)&&!p.words&&!p.choose})?'<div class="accents" style="margin-top:0">'+SYMS.map(function(x){return '<button data-sym="'+x+'">'+x+'</button>'}).join('')+'</div>':'')+'</div>';
+  var box=q.parts.filter(function(p){return typing(p)&&!p.choose}),keys=box.some(function(p){return !p.words})?SYMS:box.length&&s.kind==='theory'?['♯','♭']:[];
+  h+=(keys.length?'<div class="accents" style="margin-top:0">'+keys.map(function(x){return '<button data-sym="'+x+'">'+x+'</button>'}).join('')+'</div>':'')+'</div>';
   return h+'<div class="typego" style="margin-top:0"><button class="btn ghost" data-act="sessprev"'+(i?'':' disabled')+'>Back</button><button class="btn" data-act="sessnext">'+(last?'I have finished':'Next question')+'</button></div><div class="qnav" role="group" aria-label="Go to a question">'
     +s.questions.map(function(x,k){var got=x.parts.filter(typing),full=got.length&&got.every(function(p){return r.typed[p.id]&&r.typed[p.id].a});return '<button data-act="sessjump" data-id="'+k+'" aria-label="Question '+esc(x.n)+(full?', answered':'')+'"'+(k===i?' aria-current="true"':'')+(full?' class="full"':'')+'>'+esc(x.n)+'</button>'}).join('')+'</div>'+'<button class="btn ghost" data-act="sessend">End session</button>'+'</div>'}
 function viewSessEnd(){
@@ -1158,10 +1168,11 @@ function viewSessEnd(){
   var took=r.sent?'':'<div class="card stack today"><h2>Session ended</h2><p>You worked for <b>'+mins(r.secs||0)+'</b>.</p><button class="btn ghost sm" data-act="sessgo">Not finished? Carry on</button></div>';
   if(s.kind==='violin'){var did=s.items.filter(function(x){return (r.did[x.id]||{}).d}).length;
     return top('End of session','subjects')+'<div class="stack">'+took+'<p class="note">You ticked '+did+' of '+s.items.length+' things on the list.'+(did<s.items.length?' If you did more, go back and tick them.':'')+'</p><button class="btn" data-act="sesssend">Send</button></div>'}
-  var gaps=parts().filter(function(p){return typing(p)&&!(r.typed[p.id]&&r.typed[p.id].a)}),left=s.sheet.pages.filter(function(p){return !r.pages[p.n]}).length;
+  var gaps=parts().filter(function(p){return typing(p)&&!(r.typed[p.id]&&r.typed[p.id].a)}),left=pages().filter(function(p){return !r.pages[p.n]}).length;
+  if(!pages().length)return top('End of session','subjects')+'<div class="stack">'+took+(gaps.length?'<p class="note">No answer for '+gaps.map(function(p){return esc(p.id)}).join(', ')+'. That is fine if you did not know '+(gaps.length===1?'it':'them')+'.</p>':'')+'<button class="btn" data-act="sesssend">Send</button></div>';
   return top('Photograph your working',r.sent?'sessres':'subjects')+'<div class="stack">'+took+(gaps.length&&!r.sent?'<p class="note">No answer typed for '+gaps.map(function(p){return esc(p.id)}).join(', ')+'. That is fine if you could not do '+(gaps.length===1?'it':'them')+'.</p>':'')
     +'<div class="card"><h2>One photo for each page</h2><ol class="how"><li>Put the page flat, somewhere bright.</li><li>Hold the iPad straight above it. Get all four corners in.</li><li>Only the page: no faces and no names.</li></ol></div>'
-    +s.sheet.pages.map(function(p){var g=r.pages[p.n],on=g&&!g.skip;return '<div class="card pgrow"><div class="grow"><h3>Page '+p.n+'</h3><p class="sub">'+(on?'Photo taken ✓':g?'Not used':'Questions '+p.q.map(esc).join(', '))+'</p></div>'+photoBtn(on?'Take it again':'Take a photo',true,(on||g?' ghost':'')+' sm',p.n)+(on||g?'':'<button class="btn ghost sm" data-act="sessskip" data-id="'+p.n+'">I did not use it</button>')+'</div>'}).join('')
+    +pages().map(function(p){var g=r.pages[p.n],on=g&&!g.skip;return '<div class="card pgrow"><div class="grow"><h3>Page '+p.n+'</h3><p class="sub">'+(on?'Photo taken ✓':g?'Not used':'Questions '+p.q.map(esc).join(', '))+'</p></div>'+photoBtn(on?'Take it again':'Take a photo',true,(on||g?' ghost':'')+' sm',p.n)+(on||g?'':'<button class="btn ghost sm" data-act="sessskip" data-id="'+p.n+'">I did not use it</button>')+'</div>'}).join('')
     +'<p class="sub center" id="sessmsg" role="status"></p><button class="btn" data-act="sesssend"'+(left?' disabled':'')+'>'+(left?many(left,'page')+' to go':'Send')+'</button></div>'}
 function viewSessPic(){
   if(!shotAt||!CUR)return viewSubjects();
@@ -1195,7 +1206,7 @@ async function keepShot(){
 function sendSess(){var r=rec(),c=CUR;if(r.sent)return;
   if(c.s.kind!=='violin')parts().forEach(function(p){if(typing(p)){var t=r.typed[p.id]||(r.typed[p.id]={a:'',t:Date.now()});t.r=checkPart(p,t.a)}});
   r.secs=Math.round(r.secs||0);Object.keys(r.q).forEach(function(k){r.q[k]=Math.round(r.q[k])});delete r.last;r.end=r.end||Date.now();r.areas=areasOf(c.s,r);r.sent=Date.now();
-  c.fun=celebrate(c.u,c.s.kind==='violin'?'music':'maths',false,true);sessTouch(c.u,c.id);go('sessres',{u:c.u});if(c.fun)confetti(2);syncSoon()}
+  c.fun=celebrate(c.u,sessSub(c.s),false,true);sessTouch(c.u,c.id);go('sessres',{u:c.u});if(c.fun)confetti(2);syncSoon()}
 
 function viewSessRes(){
   if(!CUR)return viewSubjects();var s=CUR.s,u=CUR.u,id=CUR.id,r=rec(),again=retakes(u,id),vio=s.kind==='violin';
@@ -1204,11 +1215,11 @@ function viewSessRes(){
   if(vio){h+=prizeHTML(fun()&&CUR.fun,'music','<div class="big">'+Object.keys(r.did).filter(function(k){return r.did[k].d}).length+'<span style="font-size:28px"> / '+s.items.length+'</span></div><p class="sub">things practised</p>')+'<p class="note" role="status">'+(M.sess[u+'/'+id]?'Saved on this iPad. It sends by itself when there is internet.':'Your work has been sent ✓')+'</p>'}
   else{
     var res=function(p){return (r.typed[p.id]||{}).r||''},all=parts(),n=all.filter(res),ok=n.filter(function(p){return res(p)==='right'}).length;
-    h+=prizeHTML(fun()&&CUR.fun,'maths',n.length?'<div class="big">'+ok+'<span style="font-size:28px"> / '+n.length+'</span></div><p class="sub">answers right</p>':'<h2>Sent</h2>');
+    h+=prizeHTML(fun()&&CUR.fun,sessSub(s),n.length?'<div class="big">'+ok+'<span style="font-size:28px"> / '+n.length+'</span></div><p class="sub">answers right</p>':'<h2>Sent</h2>');
     h+='<p class="note" role="status">'+(M.sess[u+'/'+id]?'Saved on this iPad. Your work sends by itself when there is internet.':'Your work has been sent ✓')+'</p>';
     /* a missed question is worth another go on paper, so its answer stays folded away */
-    h+='<h2>Your answers</h2>'+(ok<n.length?'<p class="sub">For any you missed, have another go on paper before you open the answer.</p>':'')+all.map(function(p){var v=res(p),t=r.typed[p.id],good=v==='right';
-      return '<div class="fb '+(good?'ok':v?'no':'')+'" style="margin:0'+(v?'':';border:2px solid var(--line)')+'"><h3>'+esc(p.id)+' · '+({right:'Correct',form:'Nearly',wrong:'Not quite',blank:'No answer'}[v]||'Written on your sheet')+'</h3>'+(t&&t.a?'<div>Your answer: <b>'+esc(t.a)+'</b></div>':'')+(v==='form'?'<div>That is the right value. It needed to be in a different form.</div>':'')+(p.show||p.how?'<details><summary>'+(good?'How to do it':'See the answer')+'</summary>'+(good?'':'<div class="ans">'+p.show+'</div>')+'<div>'+(p.how||'')+'</div></details>':'')+'</div>'}).join('')}
+    h+='<h2>Your answers</h2>'+(ok<n.length?'<p class="sub">For any you missed, have another go'+(s.kind==='theory'?'':' on paper')+' before you open the answer.</p>':'')+all.map(function(p){var v=res(p),t=r.typed[p.id],good=v==='right';
+      return '<div class="fb '+(good?'ok':v?'no':'')+'" style="margin:0'+(v?'':';border:2px solid var(--line)')+'"><h3>'+esc(p.id)+' · '+({right:'Correct',form:'Nearly',wrong:'Not quite',blank:'No answer'}[v]||'Written on your sheet')+'</h3>'+(t&&t.a?'<div>Your answer: <b>'+esc(t.a)+'</b></div>':'')+(v==='form'?'<div>That is the right value. It needed to be in a different form.</div>':'')+(p.show||p.how?'<details><summary>'+(good?'How to do it':'See the answer')+'</summary>'+(good?'':'<div class="ans">'+p.show+'</div>')+'<div>'+(p.how||'')+'</div>'+(p.showImg&&s.media&&s.media[p.showImg]?'<img class="fig" alt="'+esc(p.showAlt||'The answer')+'" src="'+esc(s.media[p.showImg])+'">':'')+'</details>':'')+'</div>'}).join('')}
   if(r.areas&&r.areas.length)h+='<div class="card"><h2>What you covered</h2><table><tbody>'+r.areas.map(function(k){return '<tr><td>'+esc(k.a)+'</td><td class="num">'+areaText(k)+'</td></tr>'}).join('')+'</tbody></table></div>';
   return h+'<p class="sub center">You worked for '+mins(r.secs||0)+'.</p><button class="btn" data-act="subjects">Done</button></div>'}
 
@@ -1293,9 +1304,29 @@ function sessInput(el){
 var symBox=null;
 app.addEventListener('focusin',function(e){if(e.target.classList.contains('sa'))symBox=e.target});
 function sym(x){var b=symBox&&document.contains(symBox)?symBox:app.querySelector('.sa');if(!b)return;b.setRangeText(x,b.selectionStart,b.selectionEnd,'end');b.focus();sessInput(b)}
-function parentSess(u){var ids=sessIds(u);if(!ids.length)return '';
-  return '<h2>Sessions</h2><div class="scroll"><table><thead><tr><th>Session</th><th>Sent</th><th class="num">Right</th><th class="num">Time</th></tr></thead><tbody>'+ids.slice(0,12).map(function(i){var x=SIDX[u][i],r=sessRec(u,i)||{typed:{}},all={};Object.keys(r.typed).forEach(function(k){if(r.typed[k].r)all[k]=r.typed[k].r});var ks=Object.keys(all);
-    return '<tr><td>'+sessKind(x)+': '+esc(x.title)+(r.areas?'<p class="sub">'+r.areas.map(function(k){return esc(k.a)+' '+areaText(k)}).join(' · ')+'</p>':'')+'</td><td>'+(r.sent?ago(r.sent):r.end?'Ended, not sent':r.t0?'Started, not ended':'Not started')+'</td><td class="num">'+(r.sent&&ks.length?ks.filter(function(k){return all[k]==='right'}).length+' of '+ks.length:'')+'</td><td class="num">'+(r.t0?short(r.secs||0):'')+'</td></tr>'}).join('')+'</tbody></table></div>'}
+function whoRow(u){return '<div class="row">'+S.users.map(function(x){return '<button class="btn sm'+(x.id===u.id?'':' ghost')+'" data-act="pu" data-id="'+esc(x.id)+'">'+esc(x.name)+'</button>'}).join('')+'</div>'}
+/* Time and results over the weeks, from the work itself, so a session that has been taken away still counts */
+function kindOf(u,id){var x=(SIDX[u]||{})[id];return x&&SKINDS[x.kind]?x.kind:{v:'violin',t:'theory'}[id.charAt(0)]||'maths'}
+function parentSessions(){
+  if(!parent.u||!user(parent.u))parent.u=S.users[0]&&S.users[0].id;var u=user(parent.u);if(!u)return '<p class="sub">Add a person first.</p>';
+  var all=(S.sess||{})[u.id]||{},ids=Object.keys(all).filter(function(i){return all[i].t0}).sort(function(a,b){return all[b].t0-all[a].t0}),h=whoRow(u),order=['maths','violin','theory'];
+  if(!ids.length&&!sessIds(u.id).length)return h+'<p class="sub">No longer sessions yet.</p>';
+  var ks=order.filter(function(k){return ids.some(function(i){return kindOf(u.id,i)===k})}),wk={},tot={},num=function(s){return s?short(s):'–'};
+  ids.forEach(function(i){var r=all[i],d=new Date(r.t0),w=addDays(dstr(d),-((d.getDay()+6)%7)),k=kindOf(u.id,i);[wk[w]||(wk[w]={}),tot].forEach(function(o){o[k]=(o[k]||0)+(r.secs||0);o.n=(o.n||0)+1;o.all=(o.all||0)+(r.secs||0)})});
+  var line=function(name,o){return '<tr><td>'+name+'</td><td class="num">'+o.n+'</td>'+ks.map(function(k){return '<td class="num">'+num(o[k])+'</td>'}).join('')+'<td class="num"><b>'+short(o.all)+'</b></td></tr>'};
+  if(ids.length)h+='<h2>Time, week by week</h2><div class="scroll"><table><thead><tr><th>Week starting</th><th class="num">Sessions</th>'+ks.map(function(k){return '<th class="num">'+SKINDS[k]+'</th>'}).join('')+'<th class="num">Total</th></tr></thead><tbody>'+Object.keys(wk).sort().reverse().slice(0,12).map(function(w){return line(longDay(w),wk[w])}).join('')+line('<b>All so far</b>',tot)+'</tbody></table></div><p class="sub">From Start session to End session, leaving out breaks. Photographs are not counted.</p>';
+  ks.forEach(function(k){var a={},names=[];
+    ids.slice().reverse().forEach(function(i){var r=all[i];if(!r.sent||!r.areas||kindOf(u.id,i)!==k)return;r.areas.forEach(function(x){if(!x.did&&x.secs===undefined)return;var o=a[x.a]||(names.push(x.a),a[x.a]={n:0,secs:0,m:0,r:0,did:0,of:0,sp:[]});
+      o.n++;o.secs+=x.secs||0;o.did+=x.did||0;o.of+=x.of||0;if(x.marked){o.m+=x.marked;o.r+=x.right||0;o.last=(x.right||0)+' of '+x.marked}(x.speeds||[]).forEach(function(s){o.sp.push(s)})})});
+    if(!names.length)return;var vio=k==='violin';names.sort(function(x,y){return a[y].n-a[x].n||(x<y?-1:1)});
+    h+='<h2>'+SKINDS[k]+': areas covered</h2><div class="scroll"><table><thead><tr><th>Area</th><th class="num">Sessions</th>'+(vio?'<th class="num">Done</th><th>Steady speed</th>':'<th class="num">Time</th><th class="num">Right</th><th class="num">Last time</th>')+'</tr></thead><tbody>'+names.map(function(n){var o=a[n],f=o.sp[0],l=o.sp[o.sp.length-1];
+      return '<tr><td>'+esc(n)+'</td><td class="num">'+o.n+'</td>'+(vio?'<td class="num">'+o.did+' of '+o.of+'</td><td>'+(l?(o.sp.length>1?'First '+f.s+', latest '+l.s:l.s)+' (aim '+l.to+')':'–')+'</td>':'<td class="num">'+num(o.secs)+'</td><td class="num">'+(o.m?Math.round(100*o.r/o.m)+'% ('+o.r+' of '+o.m+')':'–')+'</td><td class="num">'+(o.last||'–')+'</td>')+'</tr>'}).join('')+'</tbody></table></div>'});
+  if(ks.length)h+='<p class="sub">Right counts typed and tapped answers only. Written working and playing are not scored here.</p>';
+  return h+parentSess(u.id,all)}
+function parentSess(u,all){
+  var ids=Object.keys(all).concat(sessIds(u).filter(function(i){return !all[i]})),when=function(i){return (all[i]||{}).t0||9e15};ids=ids.filter(function(i){return all[i]&&all[i].t0||(SIDX[u]||{})[i]}).sort(function(a,b){return when(b)-when(a)});
+  return '<h2>Each session</h2><div class="scroll"><table><thead><tr><th>Session</th><th>Sent</th><th class="num">Right</th><th class="num">Time</th></tr></thead><tbody>'+ids.slice(0,40).map(function(i){var x=(SIDX[u]||{})[i]||{title:'Taken out of the app',kind:kindOf(u,i)},r=all[i]||{typed:{}},ks=Object.keys(r.typed).filter(function(k){return r.typed[k].r});
+    return '<tr><td>'+sessKind(x)+': '+esc(x.title)+(r.areas?'<p class="sub">'+r.areas.map(function(k){return esc(k.a)+' '+areaText(k)}).join(' · ')+'</p>':'')+'</td><td>'+(r.sent?ago(r.sent):r.end?'Ended, not sent':r.t0?'Started, not ended':'Not started')+'</td><td class="num">'+(r.sent&&ks.length?ks.filter(function(k){return r.typed[k].r==='right'}).length+' of '+ks.length:'')+'</td><td class="num">'+(r.t0?short(r.secs||0):'')+(r.t0&&x.minutes?'<br><span class="sub">of '+x.minutes+' set</span>':'')+'</td></tr>'}).join('')+'</tbody></table></div>'}
 
 /* ---------- sessions: sync ---------- */
 function mergeSess(a,b){a=a||{};b=b||{};var o={typed:{},pages:{},did:{},recs:{},ask:{},q:{}};
@@ -1313,8 +1344,8 @@ async function pullSess(t,feed){
     var j=null;try{j=await blob(t[path])}catch(e){if(e.status!==0||!navigator.onLine)throw e}
     if(!j||j.v!==1)continue;
     if(mk){if(!at[id])continue;at[id].m=j;bringBack(u,id,j)}
-    else{if(!(j.kind==='violin'?Array.isArray(j.items):Array.isArray(j.questions)&&j.sheet))continue;
-      await storePut('sess-'+u+'~'+id+'.json',j);at[id]={title:j.title,kind:j.kind,code:j.code||'',minutes:j.minutes,sheet:at[id]&&at[id].sheet,made:j.made||'',open:j.open||'',m:at[id]&&at[id].m}}
+    else{if(!(j.kind==='violin'?Array.isArray(j.items):Array.isArray(j.questions)&&(j.sheet||j.kind==='theory')))continue;
+      await storePut('sess-'+u+'~'+id+'.json',j);at[id]={title:j.title,kind:j.kind,code:j.sheet&&j.code||'',minutes:j.minutes,sheet:at[id]&&at[id].sheet,made:j.made||'',open:j.open||'',m:at[id]&&at[id].m}}
     M.shas[path]=t[path];n++}
   for(var su in SIDX)for(var si in SIDX[su]){var sp='sessions/'+su+'/'+si+'/sheet.pdf',nowS=t[sp],e0=SIDX[su][si];if(!nowS||e0.sheet===nowS||(sessRec(su,si)||{}).sent)continue;
     await storeBlob(sheetName(su,si),await blob(nowS,true));e0.sheet=nowS;n++;if(CUR&&CUR.u===su&&CUR.id===si&&V.name==='sess')openSess(su,si)}
@@ -1325,7 +1356,7 @@ async function pullSess(t,feed){
   if(n)await storePut('sessions.json',SIDX)}
 /* cards behind a mistake come back for Review today, once for each marking */
 function bringBack(u,id,m){var k=u+'/'+id,d=S.sessBack||(S.sessBack={});if(m.status!=='marked'||!user(u)||d[k]===m.t)return;d[k]=m.t;
-  var st=P(u,'maths').cards,n=0;(m.cards||[]).forEach(function(c){var x=st[c];if(x&&x.s==='R'&&x.due>today()){x.due=today();x.t=Date.now();n++}});if(n)addPending();save()}
+  var st=P(u,sessSub(SIDX[u][id])).cards,n=0;(m.cards||[]).forEach(function(c){var x=st[c];if(x&&x.s==='R'&&x.due>today()){x.due=today();x.t=Date.now();n++}});if(n)addPending();save()}
 async function pushSess(u,t){
   var ids=Object.keys(SIDX[u]||{});
   for(var i=0;i<ids.length;i++){var id=ids[i],k=u+'/'+id,dir='sessions/'+u+'/'+id+'/',path=dir+'answers.json',done=false;
@@ -1350,9 +1381,10 @@ function viewParent(){
   var h=top('Parent','who');
   if(!S.settings.pin)return h+'<div class="stack"><div class="card stack"><h2>Choose a PIN</h2><p class="sub">Four digits. It keeps the settings and results away from small fingers.</p><div><label for="pin1">New PIN</label><input id="pin1" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div><button class="btn" data-act="setpin">Save PIN</button><p class="sub" id="pinmsg"></p></div></div>';
   if(!parent.unlocked)return h+'<div class="stack"><div class="card stack"><h2>Enter your PIN</h2><div><label for="pin2">PIN</label><input id="pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div><button class="btn" data-act="unlock">Open</button><p class="sub" id="pinmsg"></p></div></div>';
-  var tabs=[['progress','Progress'],['people','People and subjects'],['magpie','Magpie'+(magAsks().length?' ('+magAsks().length+')':'')],['settings','Settings'],['sync','Sync'],['backup','Backup']];
+  var tabs=[['progress','Progress'],['sessions','Sessions'],['people','People and subjects'],['magpie','Magpie'+(magAsks().length?' ('+magAsks().length+')':'')],['settings','Settings'],['sync','Sync'],['backup','Backup']];
   h+='<div class="tabs">'+tabs.map(function(t){return '<button data-act="ptab" data-id="'+t[0]+'"'+(parent.tab===t[0]?' aria-current="page"':'')+'>'+t[1]+'</button>'}).join('')+'</div><div class="stack">';
   if(parent.tab==='progress')h+=parentProgress();
+  else if(parent.tab==='sessions')h+=parentSessions();
   else if(parent.tab==='people')h+=parentPeople();
   else if(parent.tab==='settings')h+=parentSettings();
   else if(parent.tab==='magpie')h+=parentMagpie();
@@ -1361,12 +1393,11 @@ function viewParent(){
   return h+'</div>'}
 function parentProgress(){
   if(!parent.u||!user(parent.u))parent.u=S.users[0]&&S.users[0].id;var u=user(parent.u);if(!u)return '<p class="sub">Add a person first.</p>';
-  var h='<div class="row">'+S.users.map(function(x){return '<button class="btn sm'+(x.id===u.id?'':' ghost')+'" data-act="pu" data-id="'+esc(x.id)+'">'+esc(x.name)+'</button>'}).join('')+'</div>';
+  var h=whoRow(u);
   var wk=Date.now()-7*864e5,all=Object.keys(S.prog[u.id]||{}),ds=[0,1,2,3,4,5,6].map(function(i){return addDays(today(),-i)}).filter(function(d){return spent(u.id,'',d)});
   var ts=inOrder(all).filter(function(x){return ds.some(function(d){return spent(u.id,x,d)})});
   h+='<h2>Time spent, last 7 days</h2>'+(ds.length?'<div class="scroll"><table><thead><tr><th>Day</th>'+ts.map(function(x){return '<th class="num">'+esc(subjName(x))+'</th>'}).join('')+'<th class="num">Total</th></tr></thead><tbody>'+ds.map(function(d){return '<tr><td>'+longDay(d)+'</td>'+ts.map(function(x){return '<td class="num">'+short(spent(u.id,x,d))+'</td>'}).join('')+'<td class="num"><b>'+short(spent(u.id,'',d))+'</b></td></tr>'}).join('')+'</tbody></table></div><p class="sub">Practice sessions only. Time with the app closed or left idle is not counted.</p>':'<p class="sub">No timed sessions yet.</p>');
   var sk0=allStickers(u.id);if(sk0.length){drawSheet();h+='<h2>Stickers: '+sk0.length+'</h2>'+stickerGrid(sk0,true)}
-  h+=parentSess(u.id);
   u.subjects.forEach(function(sid){var c=counts(u.id,sid),p=P(u.id,sid),n=0,ok=0,miss={},slow=[],byId={};cardsFor(u.id,sid).forEach(function(k){byId[k.id]=k});
     p.log.forEach(function(l){if(l[0]>=wk){n++;ok+=l[2];if(!l[2])miss[l[1]]=(miss[l[1]]||0)+1}});
     var days=0;for(var i=0;i<7;i++)if(p.days[addDays(today(),-i)])days++;
