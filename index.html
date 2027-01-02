@@ -141,6 +141,10 @@ a{color:var(--accent)}
 input[type=text],input[type=password],textarea,select{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:10px 12px;min-height:48px;width:100%}
 textarea{min-height:130px;font-size:13px;font-family:ui-monospace,Menlo,monospace}
 label{font-size:15px;color:var(--muted);display:block;margin-bottom:4px}
+/* the answer sheet, one picture to a page of A4 */
+.sheetpics{display:grid;gap:12px;margin-top:16px}.sheetpics img{width:100%;height:auto;background:#fff;border:1px solid var(--line)}
+@page{size:A4;margin:0}
+@media print{.noprint{display:none!important}html,body,#app{background:#fff!important;margin:0!important;padding:0!important;max-width:none!important}.sheetpics{display:block;margin:0}.sheetpics img{display:block;border:0;width:210mm;height:296mm;object-fit:contain;break-after:page;break-inside:avoid}.sheetpics img:last-child{break-after:auto}}
 table{border-collapse:collapse;width:100%;font-size:16px}
 th,td{text-align:left;padding:8px 10px;border-top:1px solid var(--line);vertical-align:top}
 th{color:var(--muted);font-weight:400;font-size:14px;border-top:0}
@@ -244,7 +248,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 <script>
 (function(){
 'use strict';
-var KEY='studyapp.v1', VERSION='1.14.1 (2 Jan 2027)';
+var KEY='studyapp.v1', VERSION='1.15 (2 Jan 2027)';
 var app=document.getElementById('app');
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function pad2(n){return String(n).padStart(2,'0')}
@@ -1068,6 +1072,7 @@ function magAct(a,id,b){
      p<n>-<x>.jpg   one photo for each page; a retake is a new file
      r<item>-<x>.m4a  one recording for an item that asks for it
      sheet.pdf      the answer sheet to print
+     sheet.json     {v, pages: [a picture of each page]}, for printing without the share list
      marks.json     after Claude has read the pages: {v, t, status: marked or retake, retake:{n: {f, why}}, cards:[maths cards to
                      bring back]}. What Claude made of the written work goes to a parent, and is never shown here
    SIDX[person][id] = {what the lists need, m: marks}. S.sess[person][id] is the work so far; photos wait in the card store
@@ -1098,7 +1103,7 @@ function viewSessList(){return top('My sessions','subjects')+'<div class="stack"
 
 async function openSess(u,id){var j=null;try{j=await storeGet('sess-'+u+'~'+id+'.json')}catch(e){}
   if(!j){msg('sessmsg','');V.note='That session has not finished downloading. Connect to the internet and try again.';render();return}
-  CUR={u:u,id:id,s:j,pdf:null};shotAt=null;aud=null;var me=CUR;storeBlob(sheetName(u,id)).then(function(b){if(b&&CUR===me){me.pdf=new File([b],'Answer sheet '+(j.code||'')+'.pdf',{type:'application/pdf'});if(V.name==='sess')render()}}).catch(function(){});var st=sessState(u,id);
+  CUR={u:u,id:id,s:j};shotAt=null;aud=null;var st=sessState(u,id);
   go(st==='done'||st==='retake'?'sessres':(sessRec(u,id)||{}).end?'sessend':'sess',{u:u})}
 function parts(){return [].concat.apply([],CUR.s.questions.map(function(q){return q.parts}))}
 function pageOf(id){var ps=pages();for(var i=0;i<ps.length;i++)if(ps[i].q.indexOf(id)>=0)return ps[i].n;return CUR.s.kind==='theory'?0:ps[0].n}
@@ -1151,7 +1156,7 @@ function viewSess(){
   var need=s.need||(n?['Answer sheet '+s.code+' ('+many(n,'page')+')','Pencil and rubber']:[]);
   return top(sessKind(s)+' session','subjects','About '+s.minutes+' minutes')+'<div class="stack"><div class="card today stack">'+(fun()?art(sessArt(s)):'')+'<h2>'+esc(s.title)+'</h2>'+(s.focus?'<p class="sub">Mostly about: '+esc(s.focus)+'</p>':'')+(s.intro?'<p>'+esc(s.intro)+'</p>':'')
     +(need.length?'<div><h3>You need</h3><ul class="how">'+need.map(function(x){return li(esc(x))}).join('')+'</ul></div>':'')+'</div>'
-    +(!n?'':'<div class="card stack"><h2>First, the answer sheet</h2>'+(CUR.pdf?'<p class="sub">Tap the button, choose <b>Print</b>, pick the printer, then print on both sides.</p><button class="btn ghost" data-act="sessprint">Print answer sheet</button>':'<p class="sub">The sheet to print has not arrived on this iPad yet.</p>')+'<p class="sub center" id="sessmsg" role="status"></p></div>')
+    +(!n?'':'<div class="card stack"><h2>First, the answer sheet</h2>'+(sheetFile(CUR.u,CUR.id)?'<p class="sub">Tap the button. In the list that opens, scroll down to <b>Print</b>, pick the printer, then print on both sides.</p>'+sheetBtns(CUR.u,CUR.id):'<p class="sub">The sheet to print has not arrived on this iPad yet.</p>')+'<p class="sub center" id="sessmsg" role="status"></p></div>')
     +'<div class="card"><h2>What to do</h2><ol class="how">'+(s.kind==='golf'?li('Work down the list, one thing at a time.')+li('Tap <b>Did it</b> after each one, and your score if it asks for one.')+li('Tap <b>End session</b> when you stop.'):vio?li('Play each thing on the list.')+li('Tap what you did, the fastest speed that stayed steady, and the hardest bar.')+(s.items.some(function(x){return x.record})?li('Where it asks for a recording, tap <b>Record</b> and play. The iPad may ask to use the microphone: tap <b>Allow</b>.'):'')+li('Tap <b>End session</b> when you stop.')
       :s.kind==='theory'?(s.video?li('Watch the short video. It opens from the first question; come back here when it ends.'):'')+li('Read each question, then type or tap your answer.')+(n?li('Where it says so, write on the sheet instead, in the space with <b>the same number</b>.')+li('At the end, take a photo of each page. Only the page, please: no faces and no names.'):'')
       :li('Read each question here.')+li('Write your working on the sheet, in the space with <b>the same number</b>. Show every step.')+li('Write the answer in its box'+(s.typed!==false&&!S.settings.noTyping?', and type it here too':'')+'.')+li('At the end, take a photo of each page. Only the page, please: no faces and no names.'))+'</ol></div>'
@@ -1277,10 +1282,36 @@ document.addEventListener('visibilitychange',function(){if(document.visibilitySt
 function sheetName(u,id){return 'sheet-'+u+'~'+id+'.pdf'}
 async function storeBlob(f,b){var c=await caches.open(STORE);if(b){await c.put(storeURL(f),new Response(b,{headers:{'Content-Type':b.type||'application/octet-stream'}}));return b}var r=await c.match(storeURL(f));return r?r.blob():null}
 function b64of(b){return new Promise(function(ok,no){var rd=new FileReader();rd.onload=function(){ok(rd.result.split(',')[1])};rd.onerror=no;rd.readAsDataURL(b)})}
-/* a web page cannot print by itself, so this opens the iPad's share sheet, which has Print in it */
-function printSheet(){var f=CUR&&CUR.pdf;if(!f)return;
-  if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(function(e){if(e&&e.name!=='AbortError')msg('sessmsg','That did not open. Close the app, open it again and try once more.')});return}
-  var a=document.createElement('a'),url=URL.createObjectURL(f);a.href=url;a.download=f.name;a.click();setTimeout(function(){URL.revokeObjectURL(url)},6e4);msg('sessmsg','Saved as a file. Open it to print.')}
+/* Printing the answer sheet. In an app opened from the Home Screen, many versions of iPadOS ignore window.print() without a
+   word, so the first way is the share list, which has Print in it. It has to open straight from the tap, so the PDF is read
+   into memory as soon as its button is on screen. The second way shows the pages here and prints the page itself, and says so
+   if nothing happened. What happened is kept in prints, so that a fault on the iPad can be seen afterwards. */
+var PRN={};
+function sheetFile(u,id){var x=(SIDX[u]||{})[id];if(!x||!x.sheet)return null;var k=u+'/'+id+'/'+x.sheet;if(PRN[k])return PRN[k].f;PRN[k]={f:null};
+  storeBlob(sheetName(u,id)).then(function(b){return b&&b.arrayBuffer()}).then(function(a){if(!a||!a.byteLength){delete PRN[k];return}PRN[k].f=new File([a],'Answer sheet '+(x.code||'')+'.pdf',{type:'application/pdf'});if(V.name==='sess'||V.name==='parent'&&parent.tab==='sessions')render()}).catch(function(){delete PRN[k]});return null}
+function picsName(u,id){return 'sheet-'+u+'~'+id+'.json'}
+function sheetBtns(u,id){var d=' data-u="'+esc(u)+'" data-id="'+esc(id)+'"';return '<button class="btn ghost" data-act="sessprint"'+d+'>Print answer sheet</button>'+((SIDX[u][id]||{}).pics?'<button class="btn ghost sm" style="align-self:center" data-act="sesssheet"'+d+'>Didn’t work? Print another way</button>':'')}
+function printNote(u,id,how,e){var r=SR(u,id);r.prints=(r.prints||[]).slice(-7).concat({t:Date.now(),how:how,err:e?String(e.name||e).slice(0,60):'',at:(navigator.standalone?'home screen ':'')+navigator.userAgent.slice(0,160)});save()}
+function printSheet(u,id){
+  var f=sheetFile(u,id),say=function(x){msg('sessmsg',x+((SIDX[u][id]||{}).pics?' Or tap “Print another way”.':''))};if(!f){say('The sheet is still loading. Wait a moment and tap again.');return}
+  var fail=function(e){var n=e&&e.name||'';printNote(u,id,'share',e||'failed');
+    if(n==='AbortError')say('Closed without printing? Tap the button again and scroll down the list to Print.');else if(n==='InvalidStateError')say('The list is already open, or did not close properly. Close the app and open it again.');else say('The list did not open'+(n?' ('+n+')':'')+'.')};
+  var ok=false;try{ok=!!navigator.canShare&&navigator.canShare({files:[f]})}catch(e){}
+  if(ok){try{navigator.share({files:[f]}).then(function(){printNote(u,id,'share');say('If it did not print, check that the iPad and the printer are on the same Wi-Fi.')},fail)}catch(e){fail(e)}return}
+  printNote(u,id,'no share');if((SIDX[u][id]||{}).pics){openSheet(u,id);return}
+  if(navigator.standalone){say('This iPad cannot open the sheet for printing. Ask a parent to print it.');return}
+  var a=document.createElement('a'),url=URL.createObjectURL(f);a.href=url;a.download=f.name;a.click();setTimeout(function(){URL.revokeObjectURL(url)},6e4);say('Saved as a file. Open it to print.')}
+async function openSheet(u,id){var j=null,back=V;try{j=await storeGet(picsName(u,id))}catch(e){}
+  if(!j||!j.pages){msg('sessmsg','The pages have not arrived on this iPad yet.');return}if(V!==back)return;go('sheet',{u:u,id:id,pages:j.pages,back:back})}
+function viewSheet(){return '<div class="noprint">'+top('Answer sheet','sheetback')+'<div class="stack"><p class="sub">Tap Print, pick the printer, then print on both sides.</p><button class="btn" data-act="sheetprint">Print</button><p class="sub center" id="sessmsg" role="status"></p></div></div>'
+  +'<div class="sheetpics">'+V.pages.map(function(p,i){return '<img alt="Page '+(i+1)+' of the answer sheet" src="'+esc(p)+'">'}).join('')+'</div>'}
+function printPages(){var u=V.u,id=V.id,got=false,seen=function(){got=true};msg('sessmsg','');
+  window.addEventListener('beforeprint',seen,{once:true});try{window.print()}catch(e){}
+  setTimeout(function(){window.removeEventListener('beforeprint',seen);printNote(u,id,got?'page':'page ignored');
+    if(!got&&V.name==='sheet')msg('sessmsg','This iPad did not open its print window. Ask a parent to print the sheet.')},1500)}
+/* for a parent: every sheet still to be used, those for a later day too */
+function parentSheets(u){var ids=Object.keys(SIDX[u]||{}).filter(function(i){return SIDX[u][i].sheet&&!(sessRec(u,i)||{}).sent}).sort(function(a,b){return SIDX[u][a].made<SIDX[u][b].made?-1:1});if(!ids.length)return '';
+  return '<h2>Answer sheets to print</h2>'+ids.map(function(i){var x=SIDX[u][i];return '<div class="card stack"><p><b>'+esc(x.title)+'</b><br><span class="sub">'+sessKind(x)+(x.made?', '+longDay(x.made):'')+'</span></p>'+(sheetFile(u,i)?sheetBtns(u,i):'<p class="sub">Loading the sheet.</p>')+'</div>'}).join('')+'<p class="sub center" id="sessmsg" role="status"></p>'}
 
 function sessAct(a,id,b){
   var r=CUR&&rec();
@@ -1298,7 +1329,8 @@ function sessAct(a,id,b){
   else if(a==='sessunshot'){shotAt=null;go(r.sent?'sessres':'sessend',{u:CUR.u})}
   else if(a==='sesskeep')keepShot()
   else if(a==='sesssend')sendSess()
-  else if(a==='sessprint')printSheet()
+  else if(a==='sessprint')printSheet(b.dataset.u,id)
+  else if(a==='sesssheet')openSheet(b.dataset.u,id)
   else if(a==='viorec')startRec(id)
   else if(a==='viostop')stopRec()
   else if(a==='viokeep')keepRec()
@@ -1330,7 +1362,7 @@ function parentSessions(){
       return '<tr><td>'+esc(n)+'</td><td class="num">'+o.n+'</td>'+(vio?'<td class="num">'+o.did+' of '+o.of+'</td>'+(golf?'':'<td>'+(l?(o.sp.length>1?'First '+f.s+', latest '+l.s:l.s)+' (aim '+l.to+')':'–')+'</td>'):'<td class="num">'+num(o.secs)+'</td><td class="num">'+(o.m?Math.round(100*o.r/o.m)+'% ('+o.r+' of '+o.m+')':'–')+'</td><td class="num">'+(o.last||'–')+'</td>')+'</tr>'}).join('')+'</tbody></table></div>';
     if(gn.length)h+='<h3>Scores</h3><div class="scroll"><table><thead><tr><th>Game</th><th class="num">Times</th><th class="num">First</th><th class="num">Best</th><th class="num">Latest</th><th class="num">Aim</th></tr></thead><tbody>'+gn.map(function(q){var g=games[q],e=g[g.length-1],top=g.reduce(function(m,x){return (e.type==='fewest'?x.n<m.n:x.n>m.n)?x:m});return '<tr><td>'+esc(e.what)+'</td><td class="num">'+g.length+'</td><td class="num">'+scoreText(g[0])+'</td><td class="num">'+scoreText(top)+'</td><td class="num">'+scoreText(e)+'</td><td class="num">'+(e.aim||'–')+'</td></tr>'}).join('')+'</tbody></table></div>'});
   if(ks.length)h+='<p class="sub">Right counts typed and tapped answers only. Written working and playing are not scored here.</p>';
-  return h+parentSess(u.id,all)}
+  return h+parentSheets(u.id)+parentSess(u.id,all)}
 function parentSess(u,all){
   var ids=Object.keys(all).concat(sessIds(u).filter(function(i){return !all[i]})),when=function(i){return (all[i]||{}).t0||9e15};ids=ids.filter(function(i){return all[i]&&all[i].t0||(SIDX[u]||{})[i]}).sort(function(a,b){return when(b)-when(a)});
   return '<h2>Each session</h2><div class="scroll"><table><thead><tr><th>Session</th><th>Sent</th><th class="num">Right</th><th class="num">Time</th></tr></thead><tbody>'+ids.slice(0,40).map(function(i){var x=(SIDX[u]||{})[i]||{title:'Taken out of the app',kind:kindOf(u,i)},r=all[i]||{typed:{}},ks=Object.keys(r.typed).filter(function(k){return r.typed[k].r});
@@ -1340,7 +1372,7 @@ function parentSess(u,all){
 function mergeSess(a,b){a=a||{};b=b||{};var o={typed:{},pages:{},did:{},recs:{},ask:{},q:{}};
   ['typed','pages','did','recs','ask'].forEach(function(k){[a,b].forEach(function(x){var f=x[k]||{};Object.keys(f).forEach(function(i){var n=f[i],c=o[k][i];if(!c||(n.t||0)>(c.t||0)||((n.t||0)===(c.t||0)&&canon(n)>canon(c)))o[k][i]=n})})});
   [a,b].forEach(function(x){Object.keys(x.q||{}).forEach(function(i){o.q[i]=Math.max(o.q[i]||0,x.q[i])})});
-  o.secs=Math.max(a.secs||0,b.secs||0);var ar=[a.areas,b.areas].filter(Boolean).sort(function(x,y){return canon(x)<canon(y)?1:-1})[0];if(ar)o.areas=ar;if(a.last||b.last)o.last=Math.max(a.last||0,b.last||0);o.i=Math.max(a.i||0,b.i||0);
+  o.secs=Math.max(a.secs||0,b.secs||0);var ar=[a.areas,b.areas].filter(Boolean).sort(function(x,y){return canon(x)<canon(y)?1:-1})[0];if(ar)o.areas=ar;var pr={};[a,b].forEach(function(x){(x.prints||[]).forEach(function(p){pr[p.t+p.how]=p})});pr=Object.keys(pr).sort().slice(-8).map(function(k){return pr[k]});if(pr.length)o.prints=pr;if(a.last||b.last)o.last=Math.max(a.last||0,b.last||0);o.i=Math.max(a.i||0,b.i||0);
   ['t0','sent','end'].forEach(function(k){var v=[a[k],b[k]].filter(Boolean);if(v.length)o[k]=Math.min.apply(0,v)});return o}
 /* one damaged session must not stop the cards or the others */
 async function pullSess(t,feed){
@@ -1353,14 +1385,16 @@ async function pullSess(t,feed){
     if(!j||j.v!==1)continue;
     if(mk){if(!at[id])continue;at[id].m=j;bringBack(u,id,j)}
     else{if(!(isList(j)?Array.isArray(j.items):Array.isArray(j.questions)&&(j.sheet||j.kind==='theory')))continue;
-      await storePut('sess-'+u+'~'+id+'.json',j);at[id]={title:j.title,kind:j.kind,code:j.sheet&&j.code||'',minutes:j.minutes,sheet:at[id]&&at[id].sheet,made:j.made||'',open:j.open||'',m:at[id]&&at[id].m}}
+      await storePut('sess-'+u+'~'+id+'.json',j);at[id]={title:j.title,kind:j.kind,code:j.sheet&&j.code||'',minutes:j.minutes,sheet:at[id]&&at[id].sheet,pics:at[id]&&at[id].pics,made:j.made||'',open:j.open||'',m:at[id]&&at[id].m}}
     M.shas[path]=t[path];n++}
   for(var su in SIDX)for(var si in SIDX[su]){var sp='sessions/'+su+'/'+si+'/sheet.pdf',nowS=t[sp],e0=SIDX[su][si];if(!nowS||e0.sheet===nowS||(sessRec(su,si)||{}).sent)continue;
     await storeBlob(sheetName(su,si),await blob(nowS,true));e0.sheet=nowS;n++;if(CUR&&CUR.u===su&&CUR.id===si&&V.name==='sess')openSess(su,si)}
+  for(var pu in SIDX)for(var pi in SIDX[pu]){var ps=t['sessions/'+pu+'/'+pi+'/sheet.json'],e1=SIDX[pu][pi];if(!ps||e1.pics===ps||(sessRec(pu,pi)||{}).sent)continue;
+    var pj=await blob(ps);if(!pj||!Array.isArray(pj.pages))continue;await storePut(picsName(pu,pi),pj);e1.pics=ps;n++}
   Object.keys(SIDX).forEach(function(u){Object.keys(SIDX[u]).forEach(function(id){var k=u+'/'+id;
     /* taken away by a parent: not while it is open, nor before work she has sent from it has gone up */
     if(seen[k]||M.sess[k]||(CUR&&CUR.u===u&&CUR.id===id&&/^sess/.test(V.name)))return;
-    delete SIDX[u][id];cropDrop('sess-'+k.replace('/','~')+'.json');cropDrop(sheetName(u,id));n++})});
+    delete SIDX[u][id];cropDrop('sess-'+k.replace('/','~')+'.json');cropDrop(sheetName(u,id));cropDrop(picsName(u,id));n++})});
   if(n)await storePut('sessions.json',SIDX)}
 /* cards behind a mistake come back for Review today, once for each marking */
 function bringBack(u,id,m){var k=u+'/'+id,d=S.sessBack||(S.sessBack={});if(m.status!=='marked'||!user(u)||d[k]===m.t)return;d[k]=m.t;
@@ -1378,7 +1412,7 @@ async function pushSess(u,t){
       var remote=sha?await blob(sha):null;if(!user(u))return;
       r=SR(u,id);if([r.pages,r.recs].some(function(x){return Object.keys(x).some(function(n){return x[n].w})})){t=await tree();continue} /* one was added meanwhile */
       var was=M.sess[k];delete M.sess[k];var o=S.sess[u][id]=remote?mergeSess(remote,r):r;save();
-      var text=canon({v:1,id:id,person:u,t0:o.t0,sent:o.sent,end:o.end,areas:o.areas,secs:o.secs,q:o.q,typed:o.typed,pages:o.pages,did:o.did,recs:o.recs,ask:o.ask});
+      var text=canon({v:1,id:id,person:u,t0:o.t0,sent:o.sent,end:o.end,areas:o.areas,secs:o.secs,q:o.q,typed:o.typed,pages:o.pages,did:o.did,recs:o.recs,ask:o.ask,prints:o.prints});
       if(!was||(remote&&text===canon(remote))){M.shas[path]=sha;done=true;break}
       try{var w=await put(path,text,sha);M.shas[path]=w.content.sha;done=true}
       catch(e){M.sess[k]=1;if(e.status!==409&&e.status!==422)throw e;t=await tree()}}
@@ -1633,7 +1667,7 @@ setInterval(function(){if(M.on&&(owed()||M.err)&&!busy()&&document.visibilitySta
 /* ---------- render and events ---------- */
 function render(){
   dress();app.classList.toggle('in',entering);app.classList.toggle('quick',V.name==='session'||V.name==='speed');entering=false; /* things move only as a screen opens, not on each key */
-  var f={who:viewWho,subjects:viewSubjects,subject:viewSubject,session:viewSession,summary:viewSummary,speedpick:viewSpeedPick,speed:viewSpeed,speeddone:viewSpeedDone,parent:viewParent,magadd:viewMagAdd,magpick:viewMagPick,magguess:viewMagGuess,maguse:viewMagUse,magbook:viewMagBook,help:viewHelp,stickers:viewStickers,sesslist:viewSessList,sess:viewSess,sessq:viewSessQ,sessend:viewSessEnd,sesspic:viewSessPic,sessres:viewSessRes,sessvio:viewSessVio}[V.name]||viewWho;
+  var f={who:viewWho,subjects:viewSubjects,subject:viewSubject,session:viewSession,summary:viewSummary,speedpick:viewSpeedPick,speed:viewSpeed,speeddone:viewSpeedDone,parent:viewParent,magadd:viewMagAdd,magpick:viewMagPick,magguess:viewMagGuess,maguse:viewMagUse,magbook:viewMagBook,help:viewHelp,stickers:viewStickers,sesslist:viewSessList,sess:viewSess,sessq:viewSessQ,sessend:viewSessEnd,sesspic:viewSessPic,sessres:viewSessRes,sessvio:viewSessVio,sheet:viewSheet}[V.name]||viewWho;
   app.innerHTML=f();
   if(V.name==='magpick')drawPage();
   var box=document.getElementById('ans');if(box){box.focus();box.setSelectionRange(box.value.length,box.value.length)}}
@@ -1679,6 +1713,8 @@ app.addEventListener('click',function(e){
   else if(a==='ptab'){parent.tab=id;render()}
   else if(a==='pu'){parent.u=id;render()}
   else if(a.slice(0,3)==='mag')magAct(a,id,b)
+  else if(a==='sheetback'){var sb=V.back;go(sb.name,sb)}
+  else if(a==='sheetprint')printPages()
   else if(/^(sess|vio)/.test(a))sessAct(a,id,b)
   else if(a==='notype'){S.settings.noTyping=!S.settings.noTyping;save();render()}
   else if(a==='setpin'){var v=(document.getElementById('pin1')||{}).value||'';if(!/^\d{4}$/.test(v)){msg('pinmsg','Use exactly four digits.');return}S.settings.pin=v;parent.unlocked=true;save();render()}
